@@ -254,7 +254,7 @@ export class HostInstallations implements AccountLinks {
           ? ("direct-only" as const)
           : ("channels" as const),
         configuredBy: self.accountUid,
-        enabled: one.kept && !self.paused,
+        enabled: one.alwaysOn && !self.paused,
         isDefault: one.uid === self.defaultDeployment,
         name: one.appName || one.uid,
         updatedAt: now,

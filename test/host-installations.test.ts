@@ -496,21 +496,21 @@ describe("What the installation allows, read from Datalayer (S-104, S-105, S-403
                 app_uid: "app-1",
                 app_name: "Launch Review",
                 state: "live",
-                kept: true,
+                always_on: true,
               },
               {
                 uid: "dep-2",
                 app_uid: "app-2",
                 app_name: "Desk",
                 state: "live",
-                kept: true,
+                always_on: true,
               },
               {
                 uid: "dep-3",
                 app_uid: "app-3",
                 app_name: "Off",
                 state: "live",
-                kept: false,
+                always_on: false,
               },
             ],
             channels: [
@@ -550,7 +550,7 @@ describe("What the installation allows, read from Datalayer (S-104, S-105, S-403
         isDefault: false,
         name: "Desk",
       },
-      // Not kept always on: it answers nobody, so it is not offered.
+      // Not always on: it answers nobody, so it is not offered.
       {
         applicationId: "dep-3",
         channelPolicy: "channels",
@@ -584,7 +584,7 @@ describe("What the installation allows, read from Datalayer (S-104, S-105, S-403
             state: "active",
             default_deployment: "dep-1",
             deployments: [
-              { uid: "dep-1", app_name: "Launch Review", kept: true },
+              { uid: "dep-1", app_name: "Launch Review", always_on: true },
             ],
             paused: true,
           },
@@ -635,8 +635,8 @@ describe("Datalayer's channel rules hold at the next mention (S-403)", () => {
             state: "active",
             default_deployment: "dep-1",
             deployments: [
-              { uid: "dep-1", app_name: "Launch Review", kept: true },
-              { uid: "dep-2", app_name: "Desk", kept: true },
+              { uid: "dep-1", app_name: "Launch Review", always_on: true },
+              { uid: "dep-2", app_name: "Desk", always_on: true },
             ],
             channels,
             paused: false,
