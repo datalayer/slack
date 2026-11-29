@@ -603,3 +603,7 @@ npm run manifest:render
 - The authoritative conversation, approval and audit record remains in Datalayer.
 
 User and administrator documentation will be published at [datalayer.ai/docs/slack](https://datalayer.ai/docs/slack).
+
+## The core1 and run1 hosts
+
+Datalayer's planes are now served at `core1.datalayer.run` (core: IAM) and `run1.datalayer.run` (runtimes and AI); `prod1` and `r1` are no longer served. The bot keeps its own host, `slack.datalayer.run`, so its endpoint is unchanged. The app's settings in api.slack.com/apps that still name `prod1` or `r1` (an OAuth redirect, a link) are to be taken over later.
