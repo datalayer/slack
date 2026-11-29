@@ -68,9 +68,9 @@ dev-socket:
 	@DATALAYER_DEV_HOST_TOKEN="$$DATALAYER_API_KEY" npm run dev:socket
 
 # Create or update a Slack app from manifests/<env>.yaml:
-# rotates the configuration token in the prod1 rc first; on create, the ids and
+# rotates the configuration token in the core1 rc first; on create, the ids and
 # secrets go to the rc, and with DEPLOY=1 the app's ids, secrets and public
-# origin also go to the r1 rc, which up.sh gives the chart on `p reup datalayer-slack`.
+# origin also go to the run1 rc, which up.sh gives the chart on `p reup datalayer-slack`.
 # make slack-app ENV=development | ENV=production DEPLOY=1
 slack-app:
 	@test -n "$(ENV)" || (echo "ENV=development|staging|production" && exit 1)

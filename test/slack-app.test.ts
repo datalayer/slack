@@ -204,14 +204,14 @@ describe("the rc", () => {
   });
 });
 
-describe("deploying an app to the r1 rc", () => {
+describe("deploying an app to the run1 rc", () => {
   const credentials = {
     client_id: "1.2",
     client_secret: "cs",
     signing_secret: "ss",
   };
 
-  it("takes a created app's ids, secrets and public origin for the r1 rc", () => {
+  it("takes a created app's ids, secrets and public origin for the run1 rc", () => {
     expect(deployEntries("production", "", "A9", credentials)).toEqual({
       DATALAYER_SLACK_APP_ID: "A9",
       DATALAYER_SLACK_CLIENT_ID: "1.2",
@@ -239,7 +239,7 @@ describe("deploying an app to the r1 rc", () => {
     );
   });
 
-  it("refuses a Socket Mode app: r1 takes Slack's requests over HTTP", () => {
+  it("refuses a Socket Mode app: run1 takes Slack's requests over HTTP", () => {
     expect(() => deployEntries("development", "", "A1", credentials)).toThrow(
       /Socket Mode/,
     );

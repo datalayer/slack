@@ -14,7 +14,7 @@ import {
   promptOf,
 } from "./support/fakes.js";
 
-const ENDPOINT = "https://prod1.datalayer.run/api/otel/v1/otlp/v1/traces";
+const ENDPOINT = "https://core1.datalayer.run/api/otel/v1/otlp/v1/traces";
 
 type Exported = {
   resourceSpans: Array<{

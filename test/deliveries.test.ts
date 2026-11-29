@@ -46,7 +46,7 @@ const contracts = JSON.parse(readFileSync(CONTRACTS_PATH, "utf8")) as {
   routes: Record<string, string>;
 };
 
-const API = "https://prod1.datalayer.run";
+const API = "https://core1.datalayer.run";
 const WEB = "https://datalayer.ai";
 const KEY = "dlhk_the-installation-key";
 const SECRET = contracts.delivery.signing.secret;

@@ -36,7 +36,7 @@ const contracts = JSON.parse(readFileSync(CONTRACTS_PATH, "utf8")) as {
   webhook: { request: Record<string, unknown>; response_keys: string[] };
 };
 
-const API = "https://prod1.datalayer.run";
+const API = "https://core1.datalayer.run";
 const WEB = "https://datalayer.ai";
 const CODE = "dlhc_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_xyz";
 const KEY = "dlhk_the-installation-key";

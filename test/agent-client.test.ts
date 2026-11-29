@@ -34,7 +34,7 @@ const contracts = JSON.parse(readFileSync(CONTRACTS_PATH, "utf8")) as {
   headers: Record<string, string>;
 };
 
-const API = "https://prod1.datalayer.run";
+const API = "https://core1.datalayer.run";
 
 const request: TurnRequest = {
   applicationId: "dep-1",

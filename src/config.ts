@@ -40,7 +40,7 @@ const schema = z
       .int()
       .positive()
       .default(1),
-    DATALAYER_API_URL: z.url().default("https://prod1.datalayer.run"),
+    DATALAYER_API_URL: z.url().default("https://core1.datalayer.run"),
     DATALAYER_WEB_URL: z.url().default("https://datalayer.ai"),
     DATALAYER_DEFAULT_APP_ID: optionalSecret,
     DATALAYER_DEV_HOST_TOKEN: optionalSecret,

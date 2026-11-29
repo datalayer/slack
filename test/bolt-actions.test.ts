@@ -422,7 +422,7 @@ describe("Open in Datalayer through the Bolt handlers (S-306)", () => {
 });
 
 describe("A question asked in the AG-UI stream, answered in Slack, end to end (S-307)", () => {
-  const API = "https://prod1.datalayer.run";
+  const API = "https://core1.datalayer.run";
   const SESSIONS = `${API}/rt-1/api/v1/apps/sessions`;
   const exchanged = {
     success: true,

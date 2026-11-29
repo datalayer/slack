@@ -130,14 +130,14 @@ The encrypted multi-workspace OAuth store, reinstall handling, tenant-specific t
 
 ## Create a Slack application, step by step
 
-This is how `Datalayer Dev` (`A0CAMVC1E1E`) was made on 16 October 2026, and how staging and production are made. Slack creates the app from its manifest through its API; the steps a person does are marked **(you)**. Nothing secret is printed or committed: everything goes to `~/.datalayer/datalayerrc-prod1`.
+This is how `Datalayer Dev` (`A0CAMVC1E1E`) was made on 16 October 2026, and how staging and production are made. Slack creates the app from its manifest through its API; the steps a person does are marked **(you)**. Nothing secret is printed or committed: everything goes to `~/.datalayer/datalayerrc-core1`.
 
 ### Development (`Datalayer Dev`, Socket Mode, on your machine)
 
 1. **(you) A configuration token.** At [api.slack.com/apps](https://api.slack.com/apps), signed in to the Datalayer workspace, under **Your App Configuration Tokens** choose **Generate Token** and the workspace. Store both tokens without echo:
    ```bash
    read -rsp "access token: " T; echo; read -rsp "refresh token: " R; echo
-   [ -n "$T" ] && [ -n "$R" ] && printf '\nexport DATALAYER_SLACK_CONFIG_TOKEN=%s\nexport DATALAYER_SLACK_CONFIG_REFRESH_TOKEN=%s\n' "$T" "$R" >> ~/.datalayer/datalayerrc-prod1 && echo saved; unset T R
+   [ -n "$T" ] && [ -n "$R" ] && printf '\nexport DATALAYER_SLACK_CONFIG_TOKEN=%s\nexport DATALAYER_SLACK_CONFIG_REFRESH_TOKEN=%s\n' "$T" "$R" >> ~/.datalayer/datalayerrc-core1 && echo saved; unset T R
    ```
    The access token lives 12 hours; `make slack-app` rotates it on every run and saves both new tokens.
 2. **Create the app:** `make slack-app ENV=development`. It validates [`manifests/development.yaml`](manifests/development.yaml), creates the app, saves `DATALAYER_SLACK_DEVELOPMENT_APP_ID`, `_CLIENT_ID`, `_CLIENT_SECRET` and `_SIGNING_SECRET` to the rc, and prints the install link. Run again, it updates the app from the manifest.
@@ -147,20 +147,20 @@ This is how `Datalayer Dev` (`A0CAMVC1E1E`) was made on 16 October 2026, and how
 6. **(you) Store both without echo:**
    ```bash
    read -rsp "xoxb token: " B; echo; read -rsp "xapp token: " A; echo
-   [ -n "$B" ] && [ -n "$A" ] && printf '\nexport DATALAYER_SLACK_DEVELOPMENT_BOT_TOKEN=%s\nexport DATALAYER_SLACK_DEVELOPMENT_APP_TOKEN=%s\n' "$B" "$A" >> ~/.datalayer/datalayerrc-prod1 && echo saved; unset A B
+   [ -n "$B" ] && [ -n "$A" ] && printf '\nexport DATALAYER_SLACK_DEVELOPMENT_BOT_TOKEN=%s\nexport DATALAYER_SLACK_DEVELOPMENT_APP_TOKEN=%s\n' "$B" "$A" >> ~/.datalayer/datalayerrc-core1 && echo saved; unset A B
    ```
-7. **`.env` from the rc** (git-ignored, mode 600): `DATALAYER_SLACK_APP_ID`, `DATALAYER_SLACK_SIGNING_SECRET`, `DATALAYER_SLACK_BOT_TOKEN`, `DATALAYER_SLACK_APP_TOKEN`, `DATALAYER_SLACK_CLIENT_ID`, `DATALAYER_SLACK_CLIENT_SECRET` from the `DATALAYER_SLACK_DEVELOPMENT_*` values; `DATALAYER_SLACK_TEAM_ID` and `DATALAYER_SLACK_BOT_USER_ID` from Slack's `auth.test` with the bot token; `DATALAYER_API_URL=https://r1.datalayer.run` (the host contracts run on r1); `DATALAYER_DEFAULT_APP_ID` the **deployment** uid of an application kept always on that does **not** sign its users (an application with D-21 user signing refuses development mode's key with 401); `DATALAYER_DEV_PRINCIPAL_ID` and `DATALAYER_DEV_SLACK_USER_ID` (your Datalayer uid and Slack member id).
+7. **`.env` from the rc** (git-ignored, mode 600): `DATALAYER_SLACK_APP_ID`, `DATALAYER_SLACK_SIGNING_SECRET`, `DATALAYER_SLACK_BOT_TOKEN`, `DATALAYER_SLACK_APP_TOKEN`, `DATALAYER_SLACK_CLIENT_ID`, `DATALAYER_SLACK_CLIENT_SECRET` from the `DATALAYER_SLACK_DEVELOPMENT_*` values; `DATALAYER_SLACK_TEAM_ID` and `DATALAYER_SLACK_BOT_USER_ID` from Slack's `auth.test` with the bot token; `DATALAYER_API_URL=https://run1.datalayer.run` (the host contracts run on run1); `DATALAYER_DEFAULT_APP_ID` the **deployment** uid of an application kept always on that does **not** sign its users (an application with D-21 user signing refuses development mode's key with 401); `DATALAYER_DEV_PRINCIPAL_ID` and `DATALAYER_DEV_SLACK_USER_ID` (your Datalayer uid and Slack member id).
 8. **Run it:** with `DATALAYER_API_KEY` exported for the account that owns that deployment, `make dev-socket`. In Slack: write to **Datalayer Dev** in a direct message, or `/invite @Datalayer Dev` to a channel and mention it in every message there (thread replies included; decided 16 October 2026). A refused turn is said to you privately with the reason (a spent daily limit, a user token missing).
 
-### Production (HTTP, on r1)
+### Production (HTTP, on run1)
 
-1. **The public address:** `slack.datalayer.run`, a DNS record pointing to r1's Traefik load balancer (the manifest's origin, `scripts/manifest.ts`). The chart's ingress and its cert-manager certificate (letsencrypt, HTTP-01) exist as soon as `p reup datalayer-slack` has run, the service on or off; the certificate is issued once the name resolves.
-2. **The chart's Secret** exists on r1 too (`datalayer-slack-env`, its state secret and token encryption key generated once and kept). The records are kept in r1's SolrCloud, collection `slack` (made by the plane's `solr-init`, AI set).
-3. **Create the app and deploy it:** `make slack-app ENV=production DEPLOY=1`, once the certificate is ready (Slack calls the events URL to verify it). Its id, client id, client secret and signing secret, and its public origin, go to `~/.datalayer/datalayerrc-r1` as `DATALAYER_SLACK_APP_ID`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_SIGNING_SECRET` and `_PUBLIC_URL`. Nothing secret is printed, and no Secret is written by hand: up.sh gives these values to the chart on every reup, which writes them into `datalayer-slack-env`.
-4. **(you) Turn the service on:** `DATALAYER_SLACK_ENABLED=true` in `~/.datalayer/datalayerrc-r1`, then `p reup datalayer-slack`; up.sh refuses while one of the app's values is missing. The ingress and worker roles start; the first makes the collection's lock documents. Slack verifies the events URL once the service answers.
+1. **The public address:** `slack.datalayer.run`, a DNS record pointing to run1's Traefik load balancer (the manifest's origin, `scripts/manifest.ts`). The chart's ingress and its cert-manager certificate (letsencrypt, HTTP-01) exist as soon as `p reup datalayer-slack` has run, the service on or off; the certificate is issued once the name resolves.
+2. **The chart's Secret** exists on run1 too (`datalayer-slack-env`, its state secret and token encryption key generated once and kept). The records are kept in run1's SolrCloud, collection `slack` (made by the plane's `solr-init`, AI set).
+3. **Create the app and deploy it:** `make slack-app ENV=production DEPLOY=1`, once the certificate is ready (Slack calls the events URL to verify it). Its id, client id, client secret and signing secret, and its public origin, go to `~/.datalayer/datalayerrc-run1` as `DATALAYER_SLACK_APP_ID`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_SIGNING_SECRET` and `_PUBLIC_URL`. Nothing secret is printed, and no Secret is written by hand: up.sh gives these values to the chart on every reup, which writes them into `datalayer-slack-env`.
+4. **(you) Turn the service on:** `DATALAYER_SLACK_ENABLED=true` in `~/.datalayer/datalayerrc-run1`, then `p reup datalayer-slack`; up.sh refuses while one of the app's values is missing. The ingress and worker roles start; the first makes the collection's lock documents. Slack verifies the events URL once the service answers.
 5. **(you) Install it** to a workspace from the Studio: an application → **Ship** → **Slack** card → **Install @Datalayer**, which binds the installation to that application.
 
-Staging is the same with `ENV=staging` and `slack-staging.datalayer.run`, should one be wanted: one service runs on r1, as the app whose values the r1 rc holds.
+Staging is the same with `ENV=staging` and `slack-staging.datalayer.run`, should one be wanted: one service runs on run1, as the app whose values the run1 rc holds.
 
 ## Creating and updating the Slack apps
 
@@ -169,10 +169,10 @@ There is one Slack app per environment, each made from its manifest: `Datalayer 
 ### A. With the script (`make slack-app`)
 
 1. **Get a configuration token, once.** Sign in at [api.slack.com/apps](https://api.slack.com/apps) with an account of the workspace the app will belong to. Under _Your App Configuration Tokens_, choose **Generate Token**, pick that workspace and copy both values it shows: the access token (`xoxe.xoxp-…`) and the refresh token (`xoxe-…`).
-2. **Put them in the prod1 rc**, with an editor or with the `read -rsp` lines of [Development, step 1](#development-datalayer-dev-socket-mode-on-your-machine), never with `echo` (the shell history keeps it):
+2. **Put them in the core1 rc**, with an editor or with the `read -rsp` lines of [Development, step 1](#development-datalayer-dev-socket-mode-on-your-machine), never with `echo` (the shell history keeps it):
 
    ```bash
-   # ~/.datalayer/datalayerrc-prod1
+   # ~/.datalayer/datalayerrc-core1
    export DATALAYER_SLACK_CONFIG_TOKEN='xoxe.xoxp-…'
    export DATALAYER_SLACK_CONFIG_REFRESH_TOKEN='xoxe-…'
    ```
@@ -193,24 +193,24 @@ There is one Slack app per environment, each made from its manifest: `Datalayer 
    make slack-app ENV=development
    ```
 
-   Slack validates the manifest (`apps.manifest.validate`), then creates the app (`apps.manifest.create`). The script prints the app id, what changed and an install link, and saves `DATALAYER_SLACK_DEVELOPMENT_APP_ID`, `_CLIENT_ID`, `_CLIENT_SECRET` and `_SIGNING_SECRET` to the prod1 rc. Slack answers the secrets only on create: they are nowhere else.
+   Slack validates the manifest (`apps.manifest.validate`), then creates the app (`apps.manifest.create`). The script prints the app id, what changed and an install link, and saves `DATALAYER_SLACK_DEVELOPMENT_APP_ID`, `_CLIENT_ID`, `_CLIENT_SECRET` and `_SIGNING_SECRET` to the core1 rc. Slack answers the secrets only on create: they are nowhere else.
 
-   For production (the service on r1), so the app is also deployed:
+   For production (the service on run1), so the app is also deployed:
 
    ```bash
    make slack-app ENV=production DEPLOY=1
    ```
 
-   Its id, client id, client secret, signing secret and public origin go to `~/.datalayer/datalayerrc-r1` (`DATALAYER_SLACK_APP_ID`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_SIGNING_SECRET`, `_PUBLIC_URL`); `p reup datalayer-slack` gives them to the chart, which writes the Secret. `DEPLOY=1` refuses the Socket Mode development app: the service on r1 takes Slack's requests over HTTP.
+   Its id, client id, client secret, signing secret and public origin go to `~/.datalayer/datalayerrc-run1` (`DATALAYER_SLACK_APP_ID`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_SIGNING_SECRET`, `_PUBLIC_URL`); `p reup datalayer-slack` gives them to the chart, which writes the Secret. `DEPLOY=1` refuses the Socket Mode development app: the service on run1 takes Slack's requests over HTTP.
 
 5. **Finish in the console what the manifest API cannot set** ([api.slack.com/apps](https://api.slack.com/apps) → the app):
    - **Basic Information → Display Information:** the app icon (512–2000 px square) and, for staging and production, the long description.
    - **Development only, Socket Mode:** **Basic Information → App-Level Tokens → Generate Token and Scopes**, name `datalayer-local`, scope `connections:write`, and copy the `xapp-…` value into `.env` as `DATALAYER_SLACK_APP_TOKEN`. Then **Install App → Install to Workspace**, approve the five scopes and copy the **Bot User OAuth Token** (`xoxb-…`) as `DATALAYER_SLACK_BOT_TOKEN`. Continue at [Datalayer workspace setup](#datalayer-workspace-setup-socket-mode), step 4.
    - **Staging and production:** **Manage Distribution → Activate Public Distribution**, after Slack's checklist (HTTPS redirect URL, no hard-coded information) is green; without it only the app's own workspace can install. Do not install from the console: a workspace installs from the application's Ship tab in Datalayer, so it is bound at install.
 
-6. **Deploy and check (production).** In `~/.datalayer/datalayerrc-r1`, set `DATALAYER_SLACK_ENABLED=true` (`DATALAYER_SLACK_PUBLIC_URL` was written by `DEPLOY=1`), then run `p reup datalayer-slack`. When `/readyz` answers 200, open the app's **Event Subscriptions** page: the Request URL must show _Verified_ (Slack sends its challenge when the address changes; press **Retry** if it was saved before the service ran). Then add @Datalayer from an application's Ship tab and follow [HTTP and OAuth development](#http-and-oauth-development), step 5, from _Then open @Datalayer's Home_.
+6. **Deploy and check (production).** In `~/.datalayer/datalayerrc-run1`, set `DATALAYER_SLACK_ENABLED=true` (`DATALAYER_SLACK_PUBLIC_URL` was written by `DEPLOY=1`), then run `p reup datalayer-slack`. When `/readyz` answers 200, open the app's **Event Subscriptions** page: the Request URL must show _Verified_ (Slack sends its challenge when the address changes; press **Retry** if it was saved before the service ran). Then add @Datalayer from an application's Ship tab and follow [HTTP and OAuth development](#http-and-oauth-development), step 5, from _Then open @Datalayer's Home_.
 
-To change an app later, edit the template, render, and run the same `make slack-app ENV=…`: when the rc names the app it is updated (`apps.manifest.update`); Slack then answers no credentials, so `DEPLOY=1` deploys the ones the prod1 rc kept. A change of scopes asks each workspace to reinstall. The `Datalayer Dev` app was created this way on 16 October 2026 (`A0CAMVC1E1E`).
+To change an app later, edit the template, render, and run the same `make slack-app ENV=…`: when the rc names the app it is updated (`apps.manifest.update`); Slack then answers no credentials, so `DEPLOY=1` deploys the ones the core1 rc kept. A change of scopes asks each workspace to reinstall. The `Datalayer Dev` app was created this way on 16 October 2026 (`A0CAMVC1E1E`).
 
 ### B. In the console, without a configuration token
 
@@ -351,14 +351,14 @@ DATALAYER_DEV_HOST_TOKEN="${DATALAYER_API_KEY}" npm run dev:socket
 
 If the Datalayer host contract is available, the `_Working…_` placeholder is progressively replaced by the answer. If it is unavailable, see the terminal error and the troubleshooting table below; do not interpret the placeholder as a successful run.
 
-### 9. Bind the development app to r1 (its own host key)
+### 9. Bind the development app to run1 (its own host key)
 
-Development mode's key (`DATALAYER_DEV_HOST_TOKEN`) answers turns, but it binds nothing: no session is mapped, so approvals, finished turns and other deliveries never reach Slack, App Home cannot link a person, and the channel rules and handoffs have no installation to apply to. To try those with `Datalayer Dev` over Socket Mode, give it a real host installation on r1, as the Ship card does for a deployed workspace. You need your Datalayer API key, the uid of a deployment you own that is kept always on, and the `DATALAYER_SLACK_APP_ID` and `DATALAYER_SLACK_TEAM_ID` of your `.env`.
+Development mode's key (`DATALAYER_DEV_HOST_TOKEN`) answers turns, but it binds nothing: no session is mapped, so approvals, finished turns and other deliveries never reach Slack, App Home cannot link a person, and the channel rules and handoffs have no installation to apply to. To try those with `Datalayer Dev` over Socket Mode, give it a real host installation on run1, as the Ship card does for a deployed workspace. You need your Datalayer API key, the uid of a deployment you own that is kept always on, and the `DATALAYER_SLACK_APP_ID` and `DATALAYER_SLACK_TEAM_ID` of your `.env`.
 
 1. **Set up the installation** as the deployment's owner. The answer holds a one-use bind code, valid ten minutes; it is kept in a shell variable, never printed:
 
    ```bash
-   API=https://r1.datalayer.run/api/ai-agents/v1/apps/hosts
+   API=https://run1.datalayer.run/api/ai-agents/v1/apps/hosts
    DEPLOYMENT=your-deployment-uid
    CODE=$(curl --fail-with-body -sS -X POST "$API" \
      -H "Authorization: Bearer ${DATALAYER_API_KEY}" -H 'content-type: application/json' \
@@ -380,9 +380,9 @@ Development mode's key (`DATALAYER_DEV_HOST_TOKEN`) answers turns, but it binds 
 
    A spent or expired code answers an error and saves nothing: run step 1 again.
 
-3. **Restart** `make dev-socket` (with `DATALAYER_API_URL=https://r1.datalayer.run` in `.env`). With `DATALAYER_HOST_KEY` set, every turn goes through the host credential exchange for the linked Slack member, and the outbox is read every `DATALAYER_DELIVERY_POLL_SECONDS` (30): Socket Mode needs no public address for deliveries.
+3. **Restart** `make dev-socket` (with `DATALAYER_API_URL=https://run1.datalayer.run` in `.env`). With `DATALAYER_HOST_KEY` set, every turn goes through the host credential exchange for the linked Slack member, and the outbox is read every `DATALAYER_DELIVERY_POLL_SECONDS` (30): Socket Mode needs no public address for deliveries.
 
-4. **Link yourself.** Open **Datalayer Dev → Home** in Slack and choose _Connect your Datalayer account_. It opens `/hosts/link?code=…` on `DATALAYER_WEB_URL`; that page must reach r1's ai-agents (a landing whose API is r1). If yours reaches another plane, copy the `code` from the opened address and confirm it yourself within ten minutes:
+4. **Link yourself.** Open **Datalayer Dev → Home** in Slack and choose _Connect your Datalayer account_. It opens `/hosts/link?code=…` on `DATALAYER_WEB_URL`; that page must reach run1's ai-agents (a landing whose API is run1). If yours reaches another plane, copy the `code` from the opened address and confirm it yourself within ten minutes:
 
    ```bash
    curl --fail-with-body -sS -X POST "$API/links" \
@@ -571,7 +571,7 @@ Create a key with `openssl rand -base64 32` and keep it in the platform secret m
 
 The queue (`src/solr/queue.ts`) claims a job by a conditional write on its `_version_`, so several workers never take the same job. Failed jobs retry with bounded exponential backoff, become dead after five attempts, and jobs abandoned by a worker are reclaimed after five minutes (a job being worked renews its lease every minute). An inbound event's claim and its job are written under the claim's lock, the job first: a failure between the two can enqueue a job twice (the turn's own claim answers the second), never lose one.
 
-Dead jobs are handled with `DATALAYER_OPERATOR_KEY=<your Datalayer key> node dist/dead-letters.js list | replay <id> | payload <id> <reason>`, in a service pod (it reads the service's `DATALAYER_SOLR_*`): `kubectl exec -n datalayer-api deploy/datalayer-slack-worker -- env DATALAYER_OPERATOR_KEY=<your Datalayer key> node dist/dead-letters.js list`. The key is checked at IAM (`GET /api/iam/v1/whoami` at `DATALAYER_IAM_URL`, prod1 by default): the operator is the person it is, and only with the `platform_admin` role; their uid is what every replay and payload read keeps. A job's id is its uid. `list` shows metadata and a hash of each payload, never its words. `replay` puts a dead job back to work once, and every replay, refused or not, is kept (`job_replay`) with the operator. `payload` reads a dead job's payload only (a live job or an unknown id is refused), needs a reason of ten characters or more, is kept (`payload_access`), and its credentials are redacted. Neither the container's user nor a name typed in the environment is ever taken for the operator.
+Dead jobs are handled with `DATALAYER_OPERATOR_KEY=<your Datalayer key> node dist/dead-letters.js list | replay <id> | payload <id> <reason>`, in a service pod (it reads the service's `DATALAYER_SOLR_*`): `kubectl exec -n datalayer-api deploy/datalayer-slack-worker -- env DATALAYER_OPERATOR_KEY=<your Datalayer key> node dist/dead-letters.js list`. The key is checked at IAM (`GET /api/iam/v1/whoami` at `DATALAYER_IAM_URL`, core1 by default): the operator is the person it is, and only with the `platform_admin` role; their uid is what every replay and payload read keeps. A job's id is its uid. `list` shows metadata and a hash of each payload, never its words. `replay` puts a dead job back to work once, and every replay, refused or not, is kept (`job_replay`) with the operator. `payload` reads a dead job's payload only (a live job or an unknown id is refused), needs a reason of ten characters or more, is kept (`payload_access`), and its credentials are redacted. Neither the container's user nor a name typed in the environment is ever taken for the operator.
 
 The service and the dead-letters bin use the same Solr user: the separate database role that once kept dead payloads from the service (S-405) has no Solr counterpart. Who may run the bin is who may exec into a service pod (Kubernetes RBAC, recorded in the API server's audit log) and holds a Datalayer key with the `platform_admin` role; the uid IAM names is the operator every record keeps.
 

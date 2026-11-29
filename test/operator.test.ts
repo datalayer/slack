@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { OPERATOR_ROLE, operatorOf, OperatorRefused } from "../src/operator.js";
 
-const IAM = "https://prod1.datalayer.run";
+const IAM = "https://core1.datalayer.run";
 
 /** A fake IAM answering `GET /whoami` for one key, and refusing any other. */
 function iam(answer: () => Response) {

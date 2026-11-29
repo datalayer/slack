@@ -18,18 +18,18 @@ import {
  * access token lives 12 hours and every rotation spends the refresh token, so
  * each run rotates first and writes both back. On create, Slack answers the
  * app's credentials once: the ids and the secrets go to the rc as
- * DATALAYER_SLACK_<ENV>_*. With --deploy, the app the service on r1 runs as
+ * DATALAYER_SLACK_<ENV>_*. With --deploy, the app the service on run1 runs as
  * (just created, or saved in the rc earlier) is deployed: its ids, its
- * secrets and its public origin go to the r1 rc as DATALAYER_SLACK_APP_ID,
+ * secrets and its public origin go to the run1 rc as DATALAYER_SLACK_APP_ID,
  * _CLIENT_ID, _CLIENT_SECRET, _SIGNING_SECRET and _PUBLIC_URL, which up.sh's
  * datalayer_slack gives the chart on every reup (the user, 20 October 2026:
  * the secrets are set by the chart, never by hand). Nothing secret is printed.
  */
 
 export const SLACK_API = "https://slack.com/api";
-export const RC_DEFAULT = `${homedir()}/.datalayer/datalayerrc-prod1`;
-/** The rc `p reup datalayer-slack` runs under (r1). */
-export const DEPLOY_RC_DEFAULT = `${homedir()}/.datalayer/datalayerrc-r1`;
+export const RC_DEFAULT = `${homedir()}/.datalayer/datalayerrc-core1`;
+/** The rc `p reup datalayer-slack` runs under (run1). */
+export const DEPLOY_RC_DEFAULT = `${homedir()}/.datalayer/datalayerrc-run1`;
 
 export type Fetch = typeof fetch;
 
@@ -144,10 +144,10 @@ export function createdEntries(
 }
 
 /**
- * What deploying an app writes to the r1 rc, for up.sh to give the chart: its
+ * What deploying an app writes to the run1 rc, for up.sh to give the chart: its
  * ids, its secrets and its public origin. From the create answer, else from
  * what the rc saved when the app was created; fails naming what is missing.
- * Only an app Slack reaches over HTTP is deployed: the r1 service never runs
+ * Only an app Slack reaches over HTTP is deployed: the run1 service never runs
  * Socket Mode.
  */
 export function deployEntries(
@@ -159,7 +159,7 @@ export function deployEntries(
   const environment = ENVIRONMENTS[env];
   if (environment.socket)
     throw new Error(
-      `${env} is a Socket Mode app: the service on r1 takes Slack's requests over HTTP.`,
+      `${env} is a Socket Mode app: the service on run1 takes Slack's requests over HTTP.`,
     );
   const key = envKey(env);
   const clientId = credentials?.client_id ?? exportOf(rc, `${key}_CLIENT_ID`);

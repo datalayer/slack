@@ -17,7 +17,7 @@ import { SolrWorkQueue } from "./solr/queue.js";
 let operator: string;
 try {
   operator = await operatorOf(
-    process.env.DATALAYER_IAM_URL?.trim() || "https://prod1.datalayer.run",
+    process.env.DATALAYER_IAM_URL?.trim() || "https://core1.datalayer.run",
     process.env.DATALAYER_OPERATOR_KEY ?? "",
   );
 } catch (error) {
