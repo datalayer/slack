@@ -36,7 +36,7 @@ import type { SlackStore } from "./store.js";
 
 /**
  * Where a delivery belongs in Slack: the target the adapter gave when it
- * mapped the session to its thread (`PUT /apps/hosts/sessions/{uid}`), handed
+ * mapped the session to its thread (`PUT /agents/hosts/sessions/{uid}`), handed
  * back verbatim with every delivery. `userId` is the Slack user the session's
  * host token speaks for: the one an approval waits on.
  */
@@ -201,7 +201,7 @@ export class DeliveryHandler {
       payload.approval_id,
     );
     const card = approvalCard(presentation, {
-      appName: exchanged.deployment.app_name,
+      appName: exchanged.deployment.agentspec_name,
       deploymentUid: payload.deployment_uid,
       reviewUrl: `${this.webUrl.replace(/\/+$/, "")}${opened.path}`,
     });

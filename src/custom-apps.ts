@@ -29,7 +29,7 @@ import type { SlackStore } from "./store.js";
  * need their client id and secret and a redirect URL registered in their
  * app for no gain), then paste its app id, signing secret and bot token on
  * the card. The card has made the pending installation at Datalayer
- * (`POST /apps/hosts`, provider `custom`) and posts `{bind_code, app_id,
+ * (`POST /agents/hosts`, provider `custom`) and posts `{bind_code, app_id,
  * signing_secret, bot_token}` to `POST /slack/apps/install` (only the
  * card's origin may post: CORS). The service checks the token with
  * `auth.test` (the workspace, the bot user, the token's scopes) and

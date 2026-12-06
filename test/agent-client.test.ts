@@ -58,8 +58,16 @@ const exchanged = {
   exp: 4102444800,
   principal_uid: "alice",
   host_uid: "inst-1",
-  deployment: { uid: "dep-1", app_uid: "app-1", app_name: "Desk", version: 5 },
-  session_api: { url: `${API}/rt-1/api/v1/apps/sessions`, agent: "agent-desk" },
+  deployment: {
+    uid: "dep-1",
+    agentspec_uid: "app-1",
+    agentspec_name: "Desk",
+    version: 5,
+  },
+  session_api: {
+    url: `${API}/rt-1/api/v1/agents/01JAGENTDESK0000000000000A/sessions`,
+    agent: "agent-desk",
+  },
 };
 
 function sse(...events: unknown[]): Response {
@@ -119,17 +127,17 @@ describe("Datalayer agent client", () => {
   });
 
   it("exchanges the host key, runs the turn once by its event id and maps the thread", async () => {
-    // The session the runtime mints: a ULID, named in its loop.turn.
+    // The session the runtime mints: a ULID, named in its agent.turn.
     const session = "01KA1B2C3D4E5F6G7H8J9K0M1N";
     const { calls, fetchImplementation } = wire({
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agents/hosts/self/token`]: () =>
         Response.json(exchanged),
       [`POST ${exchanged.session_api.url}`]: () =>
         sse(
-          { type: "CUSTOM", name: "loop.session", value: { uid: session } },
+          { type: "CUSTOM", name: "agent.session", value: { uid: session } },
           {
             type: "CUSTOM",
-            name: "loop.turn",
+            name: "agent.turn",
             value: { session, turn: "t1", replayed: false, state: "running" },
           },
           { type: "TOOL_CALL_START", toolCallId: "c1", toolCallName: "search" },
@@ -143,7 +151,7 @@ describe("Datalayer agent client", () => {
           { type: "TEXT_MESSAGE_CONTENT", delta: "is safer." },
           { type: "RUN_FINISHED" },
         ),
-      [`PUT ${API}/api/ai-agents/v1/apps/hosts/sessions/${session}`]: () =>
+      [`PUT ${API}/api/ai-agents/v1/agents/hosts/sessions/${session}`]: () =>
         Response.json({ success: true }),
     });
     const hostKey = async () => "dlhk_key";
@@ -229,12 +237,12 @@ describe("Datalayer agent client", () => {
   it("answers a replayed turn from the session, running nothing again", async () => {
     const thread = `${exchanged.session_api.url}/S1`;
     const { calls, fetchImplementation } = wire({
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agents/hosts/self/token`]: () =>
         Response.json(exchanged),
       [`POST ${thread}/messages`]: () =>
         sse({
           type: "CUSTOM",
-          name: "loop.turn",
+          name: "agent.turn",
           value: {
             session: "S1",
             turn: "t1",
@@ -283,7 +291,7 @@ describe("Datalayer agent client", () => {
 
   it("says the exchange's refusal and starts nothing", async () => {
     const { calls, fetchImplementation } = wire({
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agents/hosts/self/token`]: () =>
         Response.json({ detail: "not linked" }, { status: 403 }),
     });
     const client = new HttpAgentClient(
@@ -330,11 +338,11 @@ describe("Datalayer agent client", () => {
 
 describe("an application's starters (S-104)", () => {
   const installation = { appId: "A0", teamId: "T0" };
-  const current = `${API}/rt-1/api/v1/apps/current`;
+  const current = `${API}/rt-1/api/v1/agents/current`;
 
   function startersOf(answers: Record<string, () => Response>) {
     const { calls, fetchImplementation } = wire({
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agents/hosts/self/token`]: () =>
         Response.json(exchanged),
       ...answers,
     });
@@ -358,12 +366,18 @@ describe("an application's starters (S-104)", () => {
       [`GET ${current}`]: () =>
         Response.json({
           id: "desk",
-          starters: [{ label: "Compare", message: "Compare the options." }],
+          suggestions: [
+            { summary: "Compare", text: "Compare the options." },
+            { text: "What changed this week?" },
+          ],
         }),
     });
     await expect(
       source.startersOf(installation, "U0ALICE", "dep-1"),
-    ).resolves.toEqual([{ label: "Compare", message: "Compare the options." }]);
+    ).resolves.toEqual([
+      { label: "Compare", message: "Compare the options." },
+      { label: "What changed this week?", message: "What changed this week?" },
+    ]);
     expect(calls[0]?.body).toEqual({
       deployment_uid: "dep-1",
       external_user_id: "U0ALICE",
@@ -371,9 +385,13 @@ describe("an application's starters (S-104)", () => {
     expect(calls[1]?.headers.authorization).toBe("Bearer host-token");
   });
 
-  it("refuses a runtime that answers no starters, or refuses", async () => {
+  it("refuses a runtime that answers no suggestions, or refuses", async () => {
     const old = startersOf({
-      [`GET ${current}`]: () => Response.json({ id: "desk" }),
+      [`GET ${current}`]: () =>
+        Response.json({
+          id: "desk",
+          starters: [{ label: "Compare", message: "Compare the options." }],
+        }),
     });
     await expect(
       old.source.startersOf(installation, "U0ALICE", "dep-1"),

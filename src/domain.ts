@@ -23,7 +23,7 @@ export type SlackInstallation = SlackInstallationKey &
     /** The Datalayer host installation this workspace was bound to at install. */
     datalayerHostUid?: string;
     /**
-     * Its host key (`dlhk_…`), answered once by `POST /apps/hosts/bind`: the
+     * Its host key (`dlhk_…`), answered once by `POST /agents/hosts/bind`: the
      * installation proof of every host call. Encrypted at rest beside the bot
      * token; never logged.
      */
@@ -88,7 +88,7 @@ export type ThreadBinding = ThreadKey &
     sessionId: string;
     /** The Slack event of the last turn sent to the session: the Slack cursor. */
     lastEventId?: string;
-    /** The Datalayer run of the last turn, as its `loop.turn` named it: the Datalayer cursor. */
+    /** The Datalayer run of the last turn, as its `agent.turn` named it: the Datalayer cursor. */
     lastRunId?: string;
     /** Where the thread is: a channel's shared thread or a direct message. */
     visibility?: "channel" | "direct";
@@ -97,7 +97,7 @@ export type ThreadBinding = ThreadKey &
 
 /**
  * An application the installation allows (`slack_app_allowance`):
- * Datalayer's allowlist (`GET /apps/hosts/self`),
+ * Datalayer's allowlist (`GET /agents/hosts/self`),
  * kept here to show and choose from — never what authorizes a turn; the
  * exchange decides that at every turn.
  */

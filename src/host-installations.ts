@@ -256,7 +256,7 @@ export class HostInstallations implements AccountLinks {
         configuredBy: self.accountUid,
         enabled: one.alwaysOn && !self.paused,
         isDefault: one.uid === self.defaultDeployment,
-        name: one.appName || one.uid,
+        name: one.agentspecName || one.uid,
         updatedAt: now,
       })),
     );
@@ -277,7 +277,7 @@ export class HostInstallations implements AccountLinks {
 
   /**
    * Slack uninstalled the app, or revoked its bot token: the installation
-   * ends at Datalayer (`DELETE /apps/hosts/self`: its links, bindings and
+   * ends at Datalayer (`DELETE /agents/hosts/self`: its links, bindings and
    * outbox with it), then its key, bindings and cards are purged here. The
    * purge happens even when Datalayer cannot be reached: the key is gone, so
    * nothing here can use it again.

@@ -423,7 +423,7 @@ describe("Open in Datalayer through the Bolt handlers (S-306)", () => {
 
 describe("A question asked in the AG-UI stream, answered in Slack, end to end (S-307)", () => {
   const API = "https://core1.datalayer.run";
-  const SESSIONS = `${API}/rt-1/api/v1/apps/sessions`;
+  const SESSIONS = `${API}/rt-1/api/v1/agents/01JAGENTDESK0000000000000A/sessions`;
   const exchanged = {
     success: true,
     access_token: "host-token",
@@ -434,8 +434,8 @@ describe("A question asked in the AG-UI stream, answered in Slack, end to end (S
     host_uid: "inst-1",
     deployment: {
       uid: "dep-1",
-      app_uid: "app-1",
-      app_name: "Desk",
+      agentspec_uid: "app-1",
+      agentspec_name: "Desk",
       version: 1,
     },
     session_api: { url: SESSIONS, agent: "agent-desk" },
@@ -452,7 +452,7 @@ describe("A question asked in the AG-UI stream, answered in Slack, end to end (S
     sse(
       {
         type: "CUSTOM",
-        name: "loop.turn",
+        name: "agent.turn",
         value: {
           session: MINTED,
           turn: "t1",
@@ -461,7 +461,6 @@ describe("A question asked in the AG-UI stream, answered in Slack, end to end (S
         },
       },
       { type: "TEXT_MESSAGE_CONTENT", delta: "Before I compare them: " },
-      { type: "CUSTOM", name: "loop.ask", value: asking },
       { type: "RUN_FINISHED", result: { asking } },
     );
 
@@ -469,7 +468,7 @@ describe("A question asked in the AG-UI stream, answered in Slack, end to end (S
   function wired(first: Response) {
     const calls: Array<{ body?: Record<string, unknown>; key: string }> = [];
     const answers: Record<string, () => Response> = {
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agents/hosts/self/token`]: () =>
         Response.json(exchanged),
       [`POST ${SESSIONS}`]: () => first,
     };
@@ -484,7 +483,7 @@ describe("A question asked in the AG-UI stream, answered in Slack, end to end (S
           : undefined,
         key,
       });
-      if (key.startsWith(`PUT ${API}/api/ai-agents/v1/apps/hosts/sessions/`))
+      if (key.startsWith(`PUT ${API}/api/ai-agents/v1/agents/hosts/sessions/`))
         return Response.json({ success: true });
       const answer = answers[key];
       if (!answer) throw new Error(`unexpected ${key}`);
@@ -528,7 +527,7 @@ describe("A question asked in the AG-UI stream, answered in Slack, end to end (S
       sse(
         {
           type: "CUSTOM",
-          name: "loop.turn",
+          name: "agent.turn",
           value: { turn: "t2", replayed: false, state: "running" },
         },
         { type: "TEXT_MESSAGE_CONTENT", delta: "Q4 is the safer quarter." },
