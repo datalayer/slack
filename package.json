@@ -11,7 +11,7 @@
     "node": ">=20.19.0"
   },
   "config": {
-    "agentRuntimesVersion": "1.13.30"
+    "agentRuntimesVersion": "1.6.41"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
