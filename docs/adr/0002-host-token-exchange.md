@@ -18,7 +18,7 @@ principal. The adapter has to:
 ## Decision
 
 1. **An installation is a Datalayer host.** The owner sets it up at ai-agents
-   (`POST /apps/hosts`, the Ship → Slack card) with an allowlist of deployments
+   (`POST /agents/hosts`, the Ship → Slack card) with an allowlist of deployments
    and a default. The Bolt app binds it at the end of OAuth with a one-use code
    carried in the signed OAuth `state`. It receives a host key once
    (`dlhk_…`), keeps it encrypted, and ai-agents keeps it hashed.
@@ -27,11 +27,11 @@ principal. The adapter has to:
    preview and confirms. ai-agents is the record of who is linked
    (`…/self/links/{user}`). The adapter caches no authorization.
 3. **Every turn and decision exchanges credentials.** The adapter sends
-   `POST /apps/hosts/self/token` with the host key and the Slack user, and
+   `POST /agents/hosts/self/token` with the host key and the Slack user, and
    receives a fifteen-minute host token. Its `aud` is `datalayer:app:host`,
    `sub` is the person, `azp` is the installation, and it names one
    deployment and its link. If the deployment signs its users, the D-21 user
-   token comes with it. Runtimes check the token at `GET /apps/hosts/whoami`.
+   token comes with it. Runtimes check the token at `GET /agents/hosts/whoami`.
 4. **Revocation is server-side.** An owner's disconnect, an uninstall,
    person or host unlinks, a deployment removed from the allowlist and a
    takedown all end the links and bindings. A host token that rests on them is

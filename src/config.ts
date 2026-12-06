@@ -45,7 +45,7 @@ const schema = z
     DATALAYER_DEFAULT_APP_ID: optionalSecret,
     DATALAYER_DEV_HOST_TOKEN: optionalSecret,
     /**
-     * Development only: one host key (`POST /api/ai-agents/v1/apps/hosts/bind`)
+     * Development only: one host key (`POST /api/ai-agents/v1/agents/hosts/bind`)
      * for a workspace installed without OAuth. Every OAuth installation keeps
      * its own key, bound at install with the Ship card's code.
      */

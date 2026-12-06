@@ -40,7 +40,7 @@ that can run for minutes and needs approvals. The service has to:
   **52f89858**). ai-agents served `POST /slack/events` and kept bot tokens
   among the owner's secrets. That made Slack a second agent host inside the
   authority, with Slack-specific authorization paths and tokens in the wrong
-  store. It was replaced by generic `/apps/hosts` contracts that any host uses
+  store. It was replaced by generic `/agents/hosts` contracts that any host uses
   (ADR 0002). Consequence: nothing Slack-specific remains in ai-agents.
 - **Socket Mode in production.** One WebSocket per app means no horizontal
   ingress, no standard load balancing or health checks, and a single

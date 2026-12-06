@@ -345,7 +345,7 @@ describe("Link a person", () => {
           success: true,
           code: "dlhc_link code",
           expires_in: 600,
-          confirm: "/api/ai-agents/v1/apps/hosts/links",
+          confirm: "/api/ai-agents/v1/agents/hosts/links",
         }),
       [route("link_state", { external_user_id: "U0ALICE" })]: () =>
         Response.json({ success: true, linked: true, principal_uid: "alice" }),
@@ -493,22 +493,22 @@ describe("What the installation allows, read from Datalayer (S-104, S-105, S-403
             deployments: [
               {
                 uid: "dep-1",
-                app_uid: "app-1",
-                app_name: "Launch Review",
+                agentspec_uid: "app-1",
+                agentspec_name: "Launch Review",
                 state: "live",
                 always_on: true,
               },
               {
                 uid: "dep-2",
-                app_uid: "app-2",
-                app_name: "Desk",
+                agentspec_uid: "app-2",
+                agentspec_name: "Desk",
                 state: "live",
                 always_on: true,
               },
               {
                 uid: "dep-3",
-                app_uid: "app-3",
-                app_name: "Off",
+                agentspec_uid: "app-3",
+                agentspec_name: "Off",
                 state: "live",
                 always_on: false,
               },
@@ -584,7 +584,11 @@ describe("What the installation allows, read from Datalayer (S-104, S-105, S-403
             state: "active",
             default_deployment: "dep-1",
             deployments: [
-              { uid: "dep-1", app_name: "Launch Review", always_on: true },
+              {
+                uid: "dep-1",
+                agentspec_name: "Launch Review",
+                always_on: true,
+              },
             ],
             paused: true,
           },
@@ -635,8 +639,12 @@ describe("Datalayer's channel rules hold at the next mention (S-403)", () => {
             state: "active",
             default_deployment: "dep-1",
             deployments: [
-              { uid: "dep-1", app_name: "Launch Review", always_on: true },
-              { uid: "dep-2", app_name: "Desk", always_on: true },
+              {
+                uid: "dep-1",
+                agentspec_name: "Launch Review",
+                always_on: true,
+              },
+              { uid: "dep-2", agentspec_name: "Desk", always_on: true },
             ],
             channels,
             paused: false,
