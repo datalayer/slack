@@ -40,7 +40,9 @@
 # 0.1.13: v0.2.0 — the store, the queue, quotas and dead letters in the cluster's Solr collection `slack`
 #        (src/solr/), PostgreSQL gone: no migrations, no database roles, DATALAYER_SOLR_* in place of
 #        DATABASE_URL; agent-runtimes 1.6.41.
-VERSION ?= 0.1.13
+# 0.1.14: on agent-runtimes 1.13.31 (slack#2): hosts at /agents/hosts, a deployment's agent by its
+#        agentspec_uid / agentspec_name, each thread a session of the agent (<AGENT_ULID>:<SESSION_ULID>).
+VERSION ?= 0.1.14
 REGISTRY ?= $(DATALAYER_DOCKER_REGISTRY)
 EXPORT := $(HOME)/.cache/slack-export-$(shell git rev-parse --short HEAD)
 
