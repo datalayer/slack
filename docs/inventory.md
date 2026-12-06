@@ -228,7 +228,7 @@ services), no longer in the host kit's Postgres tables (13 November 2026).
 
 `@datalayer/core` has no `exports` map and its production dependencies
 include `@jupyterlab/*`, `@lumino/*`, `@datalayer/jupyter-react` and
-`@datalayer/jupyter-lexical`. The service uses none of its clients: the HTTP
+`@datalayer/docs`. The service uses none of its clients: the HTTP
 contracts above are spoken by the shared host kit, which validates every
 answer with zod against `contracts.json`.
 
