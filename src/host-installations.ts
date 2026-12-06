@@ -256,7 +256,7 @@ export class HostInstallations implements AccountLinks {
         configuredBy: self.accountUid,
         enabled: one.alwaysOn && !self.paused,
         isDefault: one.uid === self.defaultDeployment,
-        name: one.appName || one.uid,
+        name: one.agentspecName || one.uid,
         updatedAt: now,
       })),
     );
