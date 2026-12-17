@@ -27,7 +27,7 @@ const example = presentationSchema.parse(contracts.presentation.example);
 const context = {
   appName: "Desk",
   deploymentUid: "dep-1",
-  reviewUrl: "https://datalayer.ai/tool-approvals",
+  reviewUrl: "https://datalayer.ai/agent-server/approvals",
 };
 
 const texts = (card: { blocks: unknown[] }) => JSON.stringify(card.blocks);

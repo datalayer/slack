@@ -861,6 +861,6 @@ describe("Review in Datalayer (S-305)", () => {
     expect(made?.headers.authorization).toBe("Bearer host-token");
     const card = JSON.stringify(slack.thread[0]?.message.blocks);
     expect(card).toContain(`${WEB}/hosts/open?code=dlho_card`);
-    expect(card).not.toContain(`${WEB}/tool-approvals"`);
+    expect(card).not.toContain(`${WEB}/agent-server/approvals"`);
   });
 });

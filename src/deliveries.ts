@@ -120,7 +120,7 @@ export class DeliveryHandler {
   ) {}
 
   get reviewUrl(): string {
-    return `${this.webUrl.replace(/\/+$/, "")}/tool-approvals`;
+    return `${this.webUrl.replace(/\/+$/, "")}/agent-server/approvals`;
   }
 
   /** Handle one delivery of an installation once, then acknowledge it at Datalayer. */
