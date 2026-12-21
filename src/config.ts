@@ -47,7 +47,7 @@ const schema = z
     /**
      * Development only: one host key (`POST /api/ai-agents/v1/agents/hosts/bind`)
      * for a workspace installed without OAuth. Every OAuth installation keeps
-     * its own key, bound at install with the Ship card's code.
+     * its own key, bound at install with the Deploy card's code.
      */
     DATALAYER_HOST_KEY: optionalSecret,
     /**

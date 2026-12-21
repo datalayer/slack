@@ -26,7 +26,7 @@ export function placeOf(request: TurnRequest): Place {
 
 /** Said when a workspace has no host key: it was installed without Datalayer's code. */
 export const NOT_BOUND =
-  "This Slack workspace is not connected to Datalayer: install @Datalayer again from the application's Ship tab.";
+  "This Slack workspace is not connected to Datalayer: install @Datalayer again from the application's Deploy tab.";
 
 /**
  * Handed back with every delivery (`targetSchema`): the thread, and the

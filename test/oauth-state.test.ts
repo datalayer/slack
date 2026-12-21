@@ -32,7 +32,7 @@ function response() {
   return { headers, res, sent };
 }
 
-describe("Slack OAuth state that carries the Ship card's bind code", () => {
+describe("Slack OAuth state that carries the Deploy card's bind code", () => {
   it("is signed, carries the install options and is spent once", async () => {
     const store = new MemorySlackStore();
     const states = new SignedStateStore(SECRET, (nonce) =>
@@ -136,7 +136,7 @@ describe("Slack OAuth state that carries the Ship card's bind code", () => {
       ),
     ).toBe(false);
     expect(refused.sent.status).toBe(400);
-    expect(refused.sent.body).toContain("Ship tab");
+    expect(refused.sent.body).toContain("Deploy tab");
     const development = response();
     expect(
       await startBoundInstall(

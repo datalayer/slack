@@ -218,7 +218,7 @@ export class TurnRouting {
     const usable = usableAllowances(allowances, visibilityOf(prompt));
     if (usable.length === 0)
       return {
-        text: `No application is available from Slack here yet. Ask a Datalayer owner to choose one from the application's Ship tab. ${this.#docs("/developer#administration")}`,
+        text: `No application is available from Slack here yet. Ask a Datalayer owner to choose one from the application's Deploy tab. ${this.#docs("/developer#administration")}`,
       };
     const blocks: KnownBlock[] = [
       {

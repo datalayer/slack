@@ -226,7 +226,7 @@ export async function homeView(
             ? "Ask a Datalayer application in a direct message, or invite `@Datalayer` to a channel and mention it."
             : connectUrl
               ? "Connect your Datalayer account before asking an application from Slack: Datalayer asks you to sign in, then to confirm. The link works once, for ten minutes; open this Home again for another."
-              : "This workspace is not connected to Datalayer yet: the application's owner installs @Datalayer from its Ship tab in Datalayer.",
+              : "This workspace is not connected to Datalayer yet: the application's owner installs @Datalayer from its Deploy tab in Datalayer.",
         },
       },
       { type: "divider" },

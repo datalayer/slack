@@ -94,7 +94,7 @@ describe("App Home (S-104)", () => {
       "U1",
       "https://datalayer.ai",
     );
-    expect(JSON.stringify(view)).toContain("Ship tab");
+    expect(JSON.stringify(view)).toContain("Deploy tab");
     expect(JSON.stringify(view)).not.toContain(CONNECT_ACTION);
   });
 

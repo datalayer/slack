@@ -18,7 +18,7 @@ principal. The adapter has to:
 ## Decision
 
 1. **An installation is a Datalayer host.** The owner sets it up at ai-agents
-   (`POST /agents/hosts`, the Ship → Slack card) with an allowlist of deployments
+   (`POST /agents/hosts`, the Deploy → Slack card) with an allowlist of deployments
    and a default. The Bolt app binds it at the end of OAuth with a one-use code
    carried in the signed OAuth `state`. It receives a host key once
    (`dlhk_…`), keeps it encrypted, and ai-agents keeps it hashed.
@@ -56,6 +56,6 @@ principal. The adapter has to:
 
 - Every turn costs one exchange round trip. It is not cached across turns, so
   revocation stays immediate.
-- A workspace bound before the Ship card existed (development) uses
+- A workspace bound before the Deploy card existed (development) uses
   `DATALAYER_HOST_KEY`, which configuration refuses outside development.
 - Other hosts (VS Code, desktop, an embed's server) use the same routes.

@@ -145,7 +145,7 @@ function hostsOver(
 }
 
 describe("Bind at install", () => {
-  it("binds the workspace with the Ship card's code, keeps its key and registers its deliveries", async () => {
+  it("binds the workspace with the Deploy card's code, keeps its key and registers its deliveries", async () => {
     const store = new MemorySlackStore();
     const { calls, fetchImplementation } = wire({
       [route("bind")]: bound,

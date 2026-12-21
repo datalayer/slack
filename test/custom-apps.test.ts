@@ -25,7 +25,7 @@ import { MemorySlackStore } from "../src/store.js";
 
 /**
  * A Slack app the person brings (decided 28 October 2026): installed from
- * the Ship card with its bot token pasted, bound at Datalayer as a custom
+ * the Deploy card with its bot token pasted, bound at Datalayer as a custom
  * installation, its events verified with its own signing secret and handed
  * to the Bolt app made for custom apps, whose authorize reads the app from
  * the body and its token from the store. Nothing of Datalayer's own app's
@@ -129,7 +129,7 @@ const request = (over: Partial<Record<string, string>> = {}) => ({
   ...over,
 });
 
-describe("installing a custom Slack app from the Ship card", () => {
+describe("installing a custom Slack app from the Deploy card", () => {
   it("checks the token, binds at Datalayer as app:-:team, keeps the installation and the secret, answers the Request URL", async () => {
     const deps = dependencies();
     const done = await installCustomApp(deps, request());

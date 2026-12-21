@@ -247,7 +247,7 @@ export type BoltAppOptions = Readonly<{
   /** The routes served beside Slack's: Datalayer's signed deliveries. */
   customRoutes?: CustomRoute[];
   installationStore?: InstallationStore;
-  /** Signed, one-use OAuth state that carries the Ship card's bind code. */
+  /** Signed, one-use OAuth state that carries the Deploy card's bind code. */
   stateStore?: SignedStateStore;
 }>;
 
@@ -299,7 +299,7 @@ function boltApp(config: Config, options: BoltAppOptions): App {
           stateStore,
           installPathOptions: stateStore
             ? {
-                // The Ship card's code rides in this request's own state,
+                // The Deploy card's code rides in this request's own state,
                 // never in an option shared with another request.
                 beforeRedirection: async (request, response) =>
                   startBoundInstall(request, response, {
@@ -332,7 +332,7 @@ function boltApp(config: Config, options: BoltAppOptions): App {
               response.end(
                 page(
                   "@Datalayer was not installed",
-                  `The install did not finish: its code from Datalayer was used, it expired (ten minutes), or Slack did not confirm it. Install again from the application's Ship tab in Datalayer. <a href="${escapeHtml(config.DATALAYER_WEB_URL)}/docs/slack">Read the guide</a>.`,
+                  `The install did not finish: its code from Datalayer was used, it expired (ten minutes), or Slack did not confirm it. Install again from the application's Deploy tab in Datalayer. <a href="${escapeHtml(config.DATALAYER_WEB_URL)}/docs/slack">Read the guide</a>.`,
                 ),
               );
             },

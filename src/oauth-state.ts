@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { Installation, InstallURLOptions, StateStore } from "@slack/bolt";
 
-/** The query parameter the Ship tab's Slack card passes: the installation's one-use bind code. */
+/** The query parameter the Deploy tab's Slack card passes: the installation's one-use bind code. */
 export const BIND_PARAMETER = "datalayer_bind";
 
 /** The cookie Slack's OAuth library checks the state against (its default name). */
@@ -128,7 +128,7 @@ export type BoundInstallOptions = Readonly<{
 
 /**
  * The install page (`GET /slack/install`), as Bolt's `beforeRedirection`:
- * an install carrying the Ship card's `datalayer_bind` is redirected to
+ * an install carrying the Deploy card's `datalayer_bind` is redirected to
  * Slack with its own state — the code in its metadata, never in a shared
  * option another request could read. Without a code, development continues
  * with Bolt's plain install; anywhere else the page says where to start.
@@ -146,7 +146,7 @@ export async function startBoundInstall(
     response.end(
       page(
         "Install @Datalayer from Datalayer",
-        `Open your application's Ship tab in Datalayer and choose <b>Install @Datalayer</b> on its Slack card: it brings you back here with a one-use code. <a href="${escapeHtml(options.webUrl)}/docs/slack">Read the guide</a>.`,
+        `Open your application's Deploy tab in Datalayer and choose <b>Install @Datalayer</b> on its Slack card: it brings you back here with a one-use code. <a href="${escapeHtml(options.webUrl)}/docs/slack">Read the guide</a>.`,
       ),
     );
     return false;

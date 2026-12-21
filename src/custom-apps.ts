@@ -22,7 +22,7 @@ import type { SlackStore } from "./store.js";
 /**
  * A Slack app the person brings (decided 28 October 2026). Datalayer's own
  * app (`bolt.ts`) is installed from a person's Settings, for their
- * workspace, through Slack's OAuth; an application's Ship tab instead lets
+ * workspace, through Slack's OAuth; an application's Deploy tab instead lets
  * its owner bring their own Slack app, created on Slack's console for their
  * workspace alone: they install it to the workspace there (*Install to
  * Workspace* gives its bot token: no OAuth through their app, which would
@@ -56,7 +56,7 @@ import type { SlackStore } from "./store.js";
  * for Datalayer's app; the custom app's row goes with it.
  */
 
-/** Where the Ship card posts a custom app's credentials. */
+/** Where the Deploy card posts a custom app's credentials. */
 export const CUSTOM_INSTALL_PATH = "/slack/apps/install";
 /** Where Slack posts a custom app's events and interactions (Bolt's route parameter). */
 export const CUSTOM_EVENTS_ROUTE = "/slack/apps/:appId/events";
@@ -91,7 +91,7 @@ export const CUSTOM_WORDS = {
     "That bot token belongs to another app: paste the token of the app whose id you entered (Basic Information, App ID).",
   scopes: (missing: readonly string[]) =>
     `Your app lacks the bot scope${missing.length === 1 ? "" : "s"} ${missing.join(", ")}: add ${missing.length === 1 ? "it" : "them"} under OAuth & Permissions, reinstall the app to the workspace, and paste the new token.`,
-  bind: "The install's code from Datalayer was used or expired: nothing was kept. Connect the app again from the Ship tab.",
+  bind: "The install's code from Datalayer was used or expired: nothing was kept. Connect the app again from the Deploy tab.",
   enterprise:
     "An Enterprise Grid organization-wide install is not supported: install the app to one workspace.",
   unknownApp: "No custom Slack app of that id is connected to Datalayer.",

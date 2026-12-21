@@ -36,7 +36,7 @@ export class SolrInstallationStore implements InstallationStore {
     readonly records: KeyedRecords,
     readonly cipher: SecretCipher,
     readonly slackStore: SlackStore,
-    /** Binds the workspace at Datalayer with the Ship card's code, and keeps its key. */
+    /** Binds the workspace at Datalayer with the Deploy card's code, and keeps its key. */
     readonly hosts?: HostInstallations,
   ) {}
 
@@ -58,7 +58,7 @@ export class SolrInstallationStore implements InstallationStore {
       teamId,
     };
     // Bound first: an expired or spent code stores nothing, and the person
-    // installs again from the Ship tab.
+    // installs again from the Deploy tab.
     const code = bindCodeOfInstallation(installation);
     let bound: BoundHost | undefined;
     if (code && this.hosts)

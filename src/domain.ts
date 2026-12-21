@@ -48,7 +48,7 @@ export type SlackInstallation = SlackInstallationKey &
 
 /**
  * A Slack app the person brings (decided 28 October 2026): their own app,
- * installed to one workspace from an application's Ship tab with its bot
+ * installed to one workspace from an application's Deploy tab with its bot
  * token pasted. Its installation is a `SlackInstallation` like any (keyed
  * by its app id); this is what only a custom app has: the signing secret
  * the service verifies Slack's requests to `/slack/apps/<app_id>/events`

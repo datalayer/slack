@@ -89,7 +89,7 @@ export type HostInstallationsOptions = Readonly<{
 
 /**
  * Each workspace as a Datalayer host installation: bound at install with
- * the code the Ship card passed, its key kept
+ * the code the Deploy card passed, its key kept
  * encrypted beside the Slack installation and used for every call of that
  * workspace; its people linked at Datalayer; ended at Datalayer when Slack
  * uninstalls it.
@@ -102,7 +102,7 @@ export class HostInstallations implements AccountLinks {
   ) {}
 
   /**
-   * Bind the workspace with the Ship card's code, saying which app this is —
+   * Bind the workspace with the Deploy card's code, saying which app this is —
    * Datalayer's own (`datalayer`) or the person's (`custom`, with its app
    * id): its key, answered once. Datalayer refuses another app than the one
    * the installation was registered for.
