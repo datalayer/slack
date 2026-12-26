@@ -102,7 +102,7 @@ export class TurnRouting {
         ok: false,
         refusal: "external",
         message: {
-          text: `@Datalayer does not answer in Slack Connect or shared channels yet. Ask it in a direct message or a channel of your own workspace. ${this.#docs("slack-limits-and-availability")}`,
+          text: `@Datalayer does not answer in Slack Connect or shared channels yet. Ask it in a direct message or a channel of your own workspace. ${this.#docs("limits-and-availability")}`,
         },
       };
 
@@ -117,7 +117,7 @@ export class TurnRouting {
         ok: false,
         refusal: "external",
         message: {
-          text: `@Datalayer does not answer people of another organization yet. ${this.#docs("slack-limits-and-availability")}`,
+          text: `@Datalayer does not answer people of another organization yet. ${this.#docs("limits-and-availability")}`,
         },
       };
     if (member.guest)
@@ -125,7 +125,7 @@ export class TurnRouting {
         ok: false,
         refusal: "guest",
         message: {
-          text: `@Datalayer does not answer guests of this workspace yet. ${this.#docs("slack-limits-and-availability")}`,
+          text: `@Datalayer does not answer guests of this workspace yet. ${this.#docs("limits-and-availability")}`,
         },
       };
 
@@ -137,8 +137,8 @@ export class TurnRouting {
         refusal: "not-linked",
         message: {
           text: connect
-            ? `Connect your Datalayer account before asking @Datalayer: <${connect}|Connect your Datalayer account> (the link works once, for ten minutes). How it works: ${this.webUrl}/docs/agents/channels#slack-developer-install-and-connect`
-            : `Connect your Datalayer account before asking @Datalayer: ${this.webUrl}/docs/agents/channels#slack-developer-install-and-connect`,
+            ? `Connect your Datalayer account before asking @Datalayer: <${connect}|Connect your Datalayer account> (the link works once, for ten minutes). How it works: ${this.webUrl}/docs/agents/channels/slack#developer-install-and-connect`
+            : `Connect your Datalayer account before asking @Datalayer: ${this.webUrl}/docs/agents/channels/slack#developer-install-and-connect`,
         },
       };
     }
@@ -165,7 +165,7 @@ export class TurnRouting {
             ok: false,
             refusal: "channel-denied",
             message: {
-              text: `@Datalayer is turned off in this channel by your Datalayer administrator. Ask it in a direct message instead. ${this.#docs("slack-developer-administration")}`,
+              text: `@Datalayer is turned off in this channel by your Datalayer administrator. Ask it in a direct message instead. ${this.#docs("developer-administration")}`,
             },
           };
         case "no-application":
@@ -179,7 +179,7 @@ export class TurnRouting {
             ok: false,
             refusal: "not-allowed",
             message: {
-              text: `That application is no longer available from Slack in this workspace. ${this.#docs("slack-developer-administration")}`,
+              text: `That application is no longer available from Slack in this workspace. ${this.#docs("developer-administration")}`,
             },
           };
         case "direct-only":
@@ -218,7 +218,7 @@ export class TurnRouting {
     const usable = usableAllowances(allowances, visibilityOf(prompt));
     if (usable.length === 0)
       return {
-        text: `No application is available from Slack here yet. Ask a Datalayer owner to choose one from the application's Deploy tab. ${this.#docs("slack-developer-administration")}`,
+        text: `No application is available from Slack here yet. Ask a Datalayer owner to choose one from the application's Deploy tab. ${this.#docs("developer-administration")}`,
       };
     const blocks: KnownBlock[] = [
       {
@@ -279,10 +279,10 @@ export class TurnRouting {
     return { ...key, channelId: value.c, threadTs: value.t };
   }
 
-  /** A link to a section of the guide, by its anchor on the channels page: `"slack-troubleshooting"`. */
+  /** A link to a section of the guide, by its anchor on Slack's page of the guide: `"troubleshooting"`. */
   #docs(anchor: string): string {
     return slackLink(
-      `${this.webUrl}/docs/agents/channels#${anchor}`,
+      `${this.webUrl}/docs/agents/channels/slack#${anchor}`,
       "Read the guide",
     );
   }

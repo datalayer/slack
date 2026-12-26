@@ -247,4 +247,4 @@ Reused only as conventions:
 | Session API, AG-UI stream, idempotent turns, Stop                     | agent-runtimes                          |
 | Identity, organizations, people                                       | IAM (`k8s/services`), read by ai-agents |
 | Slack ingress, store, queue, rendering, App Home, OAuth               | this repo                               |
-| `/docs/agents/channels#slack`, the Deploy → Slack card, `/hosts/link` | the landing (datalayer.ai)              |
+| `/docs/agents/channels/slack`, the Deploy → Slack card, `/hosts/link` | the landing (datalayer.ai)              |

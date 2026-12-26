@@ -264,7 +264,7 @@ export class SlackWorker {
     const binding = await this.store.getThread(thread);
     if (!binding) return;
     await this.service.privately(thread, userId, {
-      text: `Deleting a message in Slack does not delete it from Datalayer: the session's record keeps it. To delete it there, see ${this.service.webUrl}/docs/agents/channels#slack-developer-administration`,
+      text: `Deleting a message in Slack does not delete it from Datalayer: the session's record keeps it. To delete it there, see ${this.service.webUrl}/docs/agents/channels/slack#developer-administration`,
     });
   }
 
@@ -387,7 +387,7 @@ export class SlackWorker {
       });
     if (outcome === "not-linked")
       await this.service.privately(thread, slackUserId, {
-        text: `Connect your Datalayer account to stop an answer: ${this.service.webUrl}/docs/agents/channels#slack-developer-install-and-connect`,
+        text: `Connect your Datalayer account to stop an answer: ${this.service.webUrl}/docs/agents/channels/slack#developer-install-and-connect`,
       });
   }
 

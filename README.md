@@ -6,7 +6,7 @@
 
 `@Datalayer` brings an existing Datalayer LOOP application or running agent into a Slack direct message or channel thread. Slack is a host of the existing session and approval contracts; it is not a separate agent runtime.
 
-User and administrator documentation is at [datalayer.ai/docs/agents/channels#slack](https://datalayer.ai/docs/agents/channels#slack).
+User and administrator documentation is at [datalayer.ai/docs/agents/channels/slack](https://datalayer.ai/docs/agents/channels/slack).
 
 ## Current implementation
 
@@ -630,7 +630,7 @@ npm run manifest:render
 - An approval is decided only by the person who pressed, exchanged for their own host token: Datalayer decides only its owner's, and only the digest the card showed.
 - The authoritative conversation, approval and audit record remains in Datalayer.
 
-User and administrator documentation will be published at [datalayer.ai/docs/agents/channels#slack](https://datalayer.ai/docs/agents/channels#slack).
+User and administrator documentation will be published at [datalayer.ai/docs/agents/channels/slack](https://datalayer.ai/docs/agents/channels/slack).
 
 ## The core1 and run1 hosts
 

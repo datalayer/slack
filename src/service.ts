@@ -291,7 +291,7 @@ export class SlackAgentService {
       if (error instanceof HostRefusedError && error.status < 500) {
         await this.#refused(prompt, "no-access");
         await this.privately(prompt, prompt.userId, {
-          text: `Datalayer did not let this turn start: ${error.detail} Read ${this.webUrl}/docs/agents/channels#slack-troubleshooting`,
+          text: `Datalayer did not let this turn start: ${error.detail} Read ${this.webUrl}/docs/agents/channels/slack#troubleshooting`,
         });
         return;
       }
