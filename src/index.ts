@@ -43,6 +43,7 @@ import {
 } from "./domain.js";
 import { createRuntimeResources } from "./resources.js";
 import { SlackAgentService } from "./service.js";
+import { SessionChannels } from "./session-channels.js";
 import { bothTracers, OtlpTracer } from "./tracing.js";
 
 async function main(): Promise<void> {
@@ -170,6 +171,10 @@ async function main(): Promise<void> {
     config.DATALAYER_WEB_URL,
     hosts,
     {
+      // A session's channel is asked of Datalayer at each channel mention.
+      channels: new SessionChannels(config.DATALAYER_API_URL, (key) =>
+        hosts.hostKeyOf(key),
+      ),
       events: config.DATALAYER_SLACK_EVENTS,
       tracer,
       quotas: {

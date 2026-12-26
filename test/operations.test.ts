@@ -161,7 +161,7 @@ describe("redacted logs and pseudonymous traces (S-101)", () => {
 });
 
 describe("the guide, linked where people meet @Datalayer (S-108)", () => {
-  it("links /docs/slack from the OAuth success and failure pages", () => {
+  it("links /docs/agents/channels#slack from the OAuth success and failure pages", () => {
     const source = readFileSync(
       new URL("../src/bolt.ts", import.meta.url),
       "utf8",
@@ -175,7 +175,8 @@ describe("the guide, linked where people meet @Datalayer (S-108)", () => {
       "is installed",
       "was not installed",
     ]);
-    for (const [page] of pages) expect(page).toContain("/docs/slack");
+    for (const [page] of pages)
+      expect(page).toContain("/docs/agents/channels#slack");
   });
 });
 

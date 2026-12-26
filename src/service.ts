@@ -25,8 +25,17 @@ import { LOG_SALT, traceAttributes } from "./observability.js";
 import { openValueOf, STOP_ACTION, stripAppMention } from "./presentation.js";
 import { retryingSlackPort, SlackRateLimiter } from "./rate-limit.js";
 import { TurnRenderer } from "./render.js";
-import { TurnRouting, type Refusal } from "./routing.js";
-import type { SlackMessage, SlackPort } from "./slack-port.js";
+import { TurnRouting, type Refusal, type Resolved } from "./routing.js";
+import {
+  linkNotice,
+  type LinkedChannel,
+  type SessionChannelSource,
+} from "./session-channels.js";
+import {
+  isDirectChannel,
+  type SlackMessage,
+  type SlackPort,
+} from "./slack-port.js";
 import { turnAliveAt, type SlackStore } from "./store.js";
 
 /** A running turn that said nothing for this long may be taken over (a crashed worker). */
@@ -120,6 +129,11 @@ export type ServiceOptions = Readonly<{
   heartbeatMs?: number;
   /** A span per turn (S-101): its session, and its run once the stream names it. */
   tracer?: Tracer;
+  /**
+   * Whether a Slack channel is a session's: a mention there is a turn of
+   * that session, said by its Slack author. Without it, no channel is.
+   */
+  channels?: SessionChannelSource;
 }>;
 
 function slackErrorOf(error: unknown): string | undefined {
@@ -184,7 +198,7 @@ export class SlackAgentService {
 
   async #refused(
     prompt: IncomingPrompt,
-    refusal: Refusal | "busy" | "empty" | "quota",
+    refusal: Refusal | "busy" | "empty" | "quota" | "channel",
   ): Promise<void> {
     this.logger.audit("identity.refused", {
       installation: `${prompt.appId}:${prompt.enterpriseId ?? "-"}:${prompt.teamId}`,
@@ -199,6 +213,9 @@ export class SlackAgentService {
     prompt: IncomingPrompt,
     botUserId?: string,
   ): Promise<void> {
+    // A session's channel first: its mention is a turn of that session, and
+    // its author needs no Datalayer account.
+    if (await this.#channelTurn(prompt, botUserId)) return;
     // Datalayer's rules for this installation, read again now (S-403): a
     // channel turned off, a rule removed or changed holds at this mention,
     // not only once App Home is opened. A refusal there is the exchange's to
@@ -241,64 +258,8 @@ export class SlackAgentService {
     }
 
     const now = new Date(this.#clock.now());
-    const claim = await this.store.beginTurn(
-      prompt,
-      prompt.eventId,
-      now,
-      this.options.staleAfterMs ?? TURN_STALE_AFTER_MS,
-    );
-    if (claim.outcome === "done") return; // a duplicate of an answered event
-    if (
-      claim.outcome === "resumed" &&
-      now.getTime() - turnAliveAt(claim.turn) <
-        (this.options.resumeAfterMs ?? RESUME_AFTER_MS)
-    )
-      return; // the same event, its worker still answering (its heartbeat is recent)
-    if (claim.outcome === "busy") {
-      await this.#refused(prompt, "busy");
-      await this.privately(
-        prompt,
-        prompt.userId,
-        busyNotice(prompt, claim.turn),
-      );
-      return;
-    }
-
-    // Quotas before any costly work; a resumed turn was counted already.
-    if (claim.outcome === "started") {
-      const installation = await this.store.getInstallation(prompt);
-      const limits = this.options.quotas ?? DEFAULT_QUOTAS;
-      const taken = await this.store.takeQuota(
-        quotaEntries(
-          limits,
-          {
-            applicationId: resolved.applicationId,
-            externalUserId: prompt.userId,
-            installation: `${prompt.appId}:${prompt.enterpriseId ?? "-"}:${prompt.teamId}`,
-            organizationId: installation?.datalayerOrganizationId,
-          },
-          // The keys Slack's counts were kept under (`workspace:<id>`).
-          "workspace",
-        ),
-        windowOf(now),
-      );
-      if (!taken.ok) {
-        await this.store.endTurn(prompt, prompt.eventId);
-        await this.#refused(prompt, "quota");
-        await this.privately(prompt, prompt.userId, {
-          text: quotaWords(
-            {
-              limit: taken.entry.limit,
-              ok: false,
-              resetsAt: resetOf(now),
-              scope: taken.entry.scope,
-            },
-            "this workspace",
-          ),
-        });
-        return;
-      }
-    }
+    const claim = await this.#claim(prompt, resolved.applicationId, now);
+    if (!claim) return;
 
     const request: TurnRequest = {
       applicationId: resolved.applicationId,
@@ -330,7 +291,7 @@ export class SlackAgentService {
       if (error instanceof HostRefusedError && error.status < 500) {
         await this.#refused(prompt, "no-access");
         await this.privately(prompt, prompt.userId, {
-          text: `Datalayer did not let this turn start: ${error.detail} Read ${this.webUrl}/docs/slack#troubleshooting`,
+          text: `Datalayer did not let this turn start: ${error.detail} Read ${this.webUrl}/docs/agents/channels#slack-troubleshooting`,
         });
         return;
       }
@@ -338,6 +299,93 @@ export class SlackAgentService {
       throw error;
     }
 
+    await this.#answer(prompt, claim, turn, request, now, resolved);
+  }
+
+  /**
+   * The thread's turn claimed for this event, and its quotas taken: nothing
+   * when the event was answered already, is being answered, or was refused
+   * (said privately here).
+   */
+  async #claim(
+    prompt: IncomingPrompt,
+    applicationId: string,
+    now: Date,
+  ): Promise<Awaited<ReturnType<SlackStore["beginTurn"]>> | undefined> {
+    const claim = await this.store.beginTurn(
+      prompt,
+      prompt.eventId,
+      now,
+      this.options.staleAfterMs ?? TURN_STALE_AFTER_MS,
+    );
+    if (claim.outcome === "done") return undefined; // a duplicate of an answered event
+    if (
+      claim.outcome === "resumed" &&
+      now.getTime() - turnAliveAt(claim.turn) <
+        (this.options.resumeAfterMs ?? RESUME_AFTER_MS)
+    )
+      return undefined; // the same event, its worker still answering (its heartbeat is recent)
+    if (claim.outcome === "busy") {
+      await this.#refused(prompt, "busy");
+      await this.privately(
+        prompt,
+        prompt.userId,
+        busyNotice(prompt, claim.turn),
+      );
+      return undefined;
+    }
+
+    // Quotas before any costly work; a resumed turn was counted already.
+    if (claim.outcome === "started") {
+      const installation = await this.store.getInstallation(prompt);
+      const limits = this.options.quotas ?? DEFAULT_QUOTAS;
+      const taken = await this.store.takeQuota(
+        quotaEntries(
+          limits,
+          {
+            applicationId,
+            externalUserId: prompt.userId,
+            installation: `${prompt.appId}:${prompt.enterpriseId ?? "-"}:${prompt.teamId}`,
+            organizationId: installation?.datalayerOrganizationId,
+          },
+          // The keys Slack's counts were kept under (`workspace:<id>`).
+          "workspace",
+        ),
+        windowOf(now),
+      );
+      if (!taken.ok) {
+        await this.store.endTurn(prompt, prompt.eventId);
+        await this.#refused(prompt, "quota");
+        await this.privately(prompt, prompt.userId, {
+          text: quotaWords(
+            {
+              limit: taken.entry.limit,
+              ok: false,
+              resetsAt: resetOf(now),
+              scope: taken.entry.scope,
+            },
+            "this workspace",
+          ),
+        });
+        return undefined;
+      }
+    }
+    return claim;
+  }
+
+  /**
+   * The turn's answer rendered into its thread. With `resolved` the thread
+   * is bound to its application's session; a turn of a session's channel
+   * binds nothing: the channel is asked of Datalayer at each mention.
+   */
+  async #answer(
+    prompt: IncomingPrompt,
+    claim: Awaited<ReturnType<SlackStore["beginTurn"]>>,
+    turn: Awaited<ReturnType<AgentClient<ThreadKey>["startTurn"]>>,
+    request: TurnRequest,
+    now: Date,
+    resolved?: Resolved,
+  ): Promise<void> {
     const renderer = new TurnRenderer(this.#paced, this.limiter, prompt, {
       askValue: prompt.eventId,
       cadenceMs: this.options.cadenceMs,
@@ -395,7 +443,7 @@ export class SlackAgentService {
             messageTs: begun,
             sessionId: turn.sessionId,
           });
-          const binding = {
+          const binding = resolved && {
             ...request.provenance,
             applicationId: resolved.applicationId,
             lastEventId: prompt.eventId,
@@ -409,8 +457,10 @@ export class SlackAgentService {
             updatedAt: now.toISOString(),
             visibility: resolved.visibility,
           };
-          await this.store.putThread(binding);
-          await this.store.clearNextApplication(prompt);
+          if (binding) {
+            await this.store.putThread(binding);
+            await this.store.clearNextApplication(prompt);
+          }
 
           for await (const event of turn.updates) {
             if (turn.run.id && renderer.runId !== turn.run.id) {
@@ -433,14 +483,15 @@ export class SlackAgentService {
             }
           }
           await renderer.finish();
-          await this.store.putThread({
-            ...binding,
-            lastRunId: turn.run.id ?? binding.lastRunId,
-            pendingMessageTs: renderer.presentation.ended
-              ? undefined
-              : binding.pendingMessageTs,
-            updatedAt: new Date(this.#clock.now()).toISOString(),
-          });
+          if (binding)
+            await this.store.putThread({
+              ...binding,
+              lastRunId: turn.run.id ?? binding.lastRunId,
+              pendingMessageTs: renderer.presentation.ended
+                ? undefined
+                : binding.pendingMessageTs,
+              updatedAt: new Date(this.#clock.now()).toISOString(),
+            });
           settled = "answered";
         } catch (error) {
           this.logger.warn("turn.interrupted", {
@@ -462,6 +513,110 @@ export class SlackAgentService {
       sessionId: turn.sessionId,
       turnId: turn.run.id,
     });
+  }
+
+  /**
+   * A mention in a channel a session declared: a turn of that session, said
+   * by its Slack author. Answers whether the mention was handled here; a
+   * channel no session declared is left to the application flow. A guest, a
+   * person of another organization or a deactivated member is left to it
+   * too, where they are refused.
+   */
+  async #channelTurn(
+    prompt: IncomingPrompt,
+    botUserId?: string,
+  ): Promise<boolean> {
+    const channels = this.options.channels;
+    if (!channels || isDirectChannel(prompt.channelId)) return false;
+    // Slack Connect, a shared channel, a speaker of another workspace: who
+    // writes is not this workspace's to vouch for. Left to the application
+    // flow, which refuses them.
+    if (
+      prompt.isExtShared ||
+      (prompt.userTeamId &&
+        prompt.userTeamId !== prompt.teamId &&
+        prompt.enterpriseId === undefined)
+    )
+      return false;
+    const installation = await this.store.getInstallation(prompt);
+    if (!installation || installation.status !== "active") return false;
+    const member = await this.slack.memberOf(prompt, prompt.userId);
+    if (member.guest || member.external || member.deactivated) return false;
+    let linked: LinkedChannel | undefined;
+    try {
+      linked = await channels.of(prompt, prompt.channelId, {
+        id: prompt.userId,
+        name: member.name,
+      });
+    } catch (error) {
+      // The channel is a session's, and Datalayer refuses it now (a paused
+      // session, an agent that is not running): said privately, and nothing
+      // is asked of another agent in its place.
+      if (!(error instanceof HostRefusedError) || error.status >= 500)
+        throw error;
+      await this.#refused(prompt, "channel");
+      await this.privately(prompt, prompt.userId, {
+        text: `Datalayer did not let this message into the channel's session: ${error.detail}`,
+      });
+      return true;
+    }
+    if (!linked) return false;
+
+    const text = stripAppMention(prompt.text, botUserId);
+    if (!text) {
+      await this.store.settleInbound(prompt.eventId, "refused");
+      await this.privately(prompt, prompt.userId, {
+        text: "Add a question after @Datalayer.",
+      });
+      return true;
+    }
+    const now = new Date(this.#clock.now());
+    const claim = await this.#claim(prompt, linked.address, now);
+    if (!claim) return true;
+    const request: TurnRequest = {
+      applicationId: linked.address,
+      externalEventId: prompt.eventId,
+      externalUserId: prompt.userId,
+      // No Datalayer account speaks: the channel credential names the author.
+      principalId: "",
+      prompt: text,
+      provenance: {
+        appId: prompt.appId,
+        channelId: prompt.channelId,
+        enterpriseId: prompt.enterpriseId,
+        teamId: prompt.teamId,
+        threadTs: prompt.threadTs,
+      },
+      sessionId: linked.sessionId,
+    };
+    let turn;
+    try {
+      turn = await linked.agents.startTurn(request);
+    } catch (error) {
+      await this.store.endTurn(prompt, prompt.eventId);
+      if (error instanceof HostRefusedError && error.status < 500) {
+        await this.#refused(prompt, "channel");
+        await this.privately(prompt, prompt.userId, {
+          text: `Datalayer did not let this message into the channel's session: ${error.detail}`,
+        });
+        return true;
+      }
+      await this.store.settleInbound(prompt.eventId, "failed");
+      throw error;
+    }
+    this.logger.info("channel.turn", { session: linked.address });
+    // Said once, in the thread of the first mention served through a new
+    // link: the people of the channel learn what their mentions are part of.
+    if (linked.linked)
+      await this.slack
+        .postThread(prompt, { text: linkNotice(linked.linked) })
+        .catch((error: unknown) =>
+          this.logger.warn("channel.notice_failed", {
+            error_name: error instanceof Error ? error.name : "unknown",
+          }),
+        );
+    await this.#answer(prompt, claim, turn, request, now);
+    return true;
   }
 
   /**

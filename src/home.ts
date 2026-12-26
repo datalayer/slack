@@ -180,13 +180,13 @@ export async function homeView(
       {
         type: "button",
         text: { type: "plain_text", text: HOME_WORDS.guide },
-        url: `${base}/docs/slack`,
+        url: `${base}/docs/agents/channels#slack`,
         action_id: DOCS_ACTION,
       },
       {
         type: "button",
         text: { type: "plain_text", text: HOME_WORDS.support },
-        url: `${base}/docs/slack#troubleshooting`,
+        url: `${base}/docs/agents/channels#slack-troubleshooting`,
         action_id: SUPPORT_ACTION,
       },
     ],

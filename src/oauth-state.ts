@@ -146,7 +146,7 @@ export async function startBoundInstall(
     response.end(
       page(
         "Install @Datalayer from Datalayer",
-        `Open your application's Deploy tab in Datalayer and choose <b>Install @Datalayer</b> on its Slack card: it brings you back here with a one-use code. <a href="${escapeHtml(options.webUrl)}/docs/slack">Read the guide</a>.`,
+        `Open your application's Deploy tab in Datalayer and choose <b>Install @Datalayer</b> on its Slack card: it brings you back here with a one-use code. <a href="${escapeHtml(options.webUrl)}/docs/agents/channels#slack">Read the guide</a>.`,
       ),
     );
     return false;

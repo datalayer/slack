@@ -6,7 +6,7 @@
 
 `@Datalayer` brings an existing Datalayer LOOP application or running agent into a Slack direct message or channel thread. Slack is a host of the existing session and approval contracts; it is not a separate agent runtime.
 
-User and administrator documentation is at [datalayer.ai/docs/slack](https://datalayer.ai/docs/slack).
+User and administrator documentation is at [datalayer.ai/docs/agents/channels#slack](https://datalayer.ai/docs/agents/channels#slack).
 
 ## Current implementation
 
@@ -63,6 +63,34 @@ Still missing:
 - Marketplace work.
 
 The service says this through configuration rather than using a workspace token as a human identity. Enterprise Grid organization-wide installation is refused on purpose until its ownership and routing model is implemented.
+
+### A session's channel
+
+The owner of an agent installed in the workspace can declare one of its Slack channels as part of
+a session of that agent (in Datalayer: the session's menu, **Channels**; or
+`agent sessions channels add`). Only the agent's owner can. At each
+`@Datalayer` mention in a channel the worker first asks ai-agents
+(`POST /api/ai-agents/v1/agents/hosts/self/channels/token`, with the workspace's host key, the
+channel id, the Slack user's id and display name) whether a session declared the channel
+(`src/session-channels.ts`):
+
+- **200**: the mention is a turn of that session, posted with the short-lived channel credential
+  to the session's own messages route, idempotent by the Slack event id; the answer is streamed
+  into the thread. The Slack author needs no Datalayer account, and the thread is bound to no
+  agent: the channel is asked again at each mention, so a link removed at Datalayer stops at the
+  next one. For the first mention served through a new link, Datalayer's answer says so
+  (`link.first`), and the worker posts once in the thread: *This channel is linked to a Datalayer
+  session of <agent>: mentions of @Datalayer here are part of it. Linked by <name>.*
+- **404**: no session declared the channel; the mention follows the usual flow below.
+- **another refusal** (a paused session, an agent that is not running): said to the person
+  privately; no other agent answers in the session's place.
+
+A guest, a person of another organization, a deactivated member, a Slack Connect or shared
+channel and a speaker of another workspace are never asked for: the usual refusal applies. The
+service sends the channel's id, never a name: it has no scope to read one, so a message is known
+as `<name> in Slack channel <channel id>`. Nothing
+of the link is stored by this service, and no scope or event beyond the manifest's is used: only
+mentions enter the session.
 
 ## Why each scope exists
 
@@ -602,7 +630,7 @@ npm run manifest:render
 - An approval is decided only by the person who pressed, exchanged for their own host token: Datalayer decides only its owner's, and only the digest the card showed.
 - The authoritative conversation, approval and audit record remains in Datalayer.
 
-User and administrator documentation will be published at [datalayer.ai/docs/slack](https://datalayer.ai/docs/slack).
+User and administrator documentation will be published at [datalayer.ai/docs/agents/channels#slack](https://datalayer.ai/docs/agents/channels#slack).
 
 ## The core1 and run1 hosts
 

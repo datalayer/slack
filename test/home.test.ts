@@ -62,7 +62,7 @@ describe("App Home (S-104)", () => {
     const store = new MemorySlackStore();
     const view = await homeView(store, key, "U1", "https://datalayer.ai");
     expect(JSON.stringify(view)).toContain("Not connected");
-    expect(JSON.stringify(view)).toContain("/docs/slack");
+    expect(JSON.stringify(view)).toContain("/docs/agents/channels#slack");
     expect(JSON.stringify(view)).toContain(
       "does not read ambient channel history",
     );
@@ -122,9 +122,11 @@ describe("App Home (S-104)", () => {
     expect(text).toContain(UNLINK_ACTION);
     expect(text).toContain("Unlink your account?");
     expect(text).toContain(DOCS_ACTION);
-    expect(text).toContain("https://datalayer.ai/docs/slack");
+    expect(text).toContain("https://datalayer.ai/docs/agents/channels#slack");
     expect(text).toContain(SUPPORT_ACTION);
-    expect(text).toContain("https://datalayer.ai/docs/slack#troubleshooting");
+    expect(text).toContain(
+      "https://datalayer.ai/docs/agents/channels#slack-troubleshooting",
+    );
     expect(text).toContain("Slack data is not used to train models");
     expect(text).toContain("You asked 7 of 50 questions this day.");
     expect(text).not.toContain(CONNECT_ACTION);

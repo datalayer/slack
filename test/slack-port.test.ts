@@ -117,40 +117,56 @@ describe("who a member is, from Slack's users.info (S-103, S-209)", () => {
   const none = { deactivated: false, external: false, guest: false };
 
   it("reads each users.info shape as @Datalayer decides it", () => {
-    expect(slackMemberOf(userOf("full_member"), team)).toEqual(none);
-    expect(slackMemberOf(userOf("multi_channel_guest"), team)).toEqual({
+    expect(slackMemberOf(userOf("full_member"), team)).toMatchObject(none);
+    expect(slackMemberOf(userOf("multi_channel_guest"), team)).toMatchObject({
       ...none,
       guest: true,
     });
-    expect(slackMemberOf(userOf("single_channel_guest"), team)).toEqual({
+    expect(slackMemberOf(userOf("single_channel_guest"), team)).toMatchObject({
       ...none,
       guest: true,
     });
-    expect(slackMemberOf(userOf("slack_connect_stranger"), team)).toEqual({
+    expect(slackMemberOf(userOf("slack_connect_stranger"), team)).toMatchObject(
+      {
+        ...none,
+        external: true,
+      },
+    );
+    expect(slackMemberOf(userOf("other_home_team"), team)).toMatchObject({
       ...none,
       external: true,
     });
-    expect(slackMemberOf(userOf("other_home_team"), team)).toEqual({
-      ...none,
-      external: true,
-    });
-    expect(slackMemberOf(userOf("deactivated"), team)).toEqual({
+    expect(slackMemberOf(userOf("deactivated"), team)).toMatchObject({
       ...none,
       deactivated: true,
     });
   });
 
+  it("reads the name Slack shows for a member: display name, then real name, then handle", () => {
+    expect(slackMemberOf(userOf("full_member"), team).name).toBe("alice");
+    expect(
+      slackMemberOf(
+        { name: "ann", profile: { display_name: "Ann" }, real_name: "Ann B" },
+        team,
+      ).name,
+    ).toBe("Ann");
+    expect(slackMemberOf({ name: "ann", real_name: "Ann B" }, team).name).toBe(
+      "Ann B",
+    );
+    expect(slackMemberOf({}, team).name).toBeUndefined();
+  });
+
   it("keeps a member of another workspace of the same Enterprise Grid organization, not of another one", () => {
     expect(
       slackMemberOf(userOf("grid_member_of_another_workspace"), grid),
-    ).toEqual(none);
+    ).toMatchObject(none);
     expect(
       slackMemberOf(userOf("grid_member_of_another_organization"), grid),
-    ).toEqual({ ...none, external: true });
+    ).toMatchObject({ ...none, external: true });
     // Outside Grid, another home team stays another organization.
     expect(
       slackMemberOf(userOf("grid_member_of_another_workspace"), team),
-    ).toEqual({ ...none, external: true });
+    ).toMatchObject({ ...none, external: true });
     // A stranger is external whatever its enterprise says.
     expect(
       slackMemberOf(
@@ -160,7 +176,7 @@ describe("who a member is, from Slack's users.info (S-103, S-209)", () => {
         },
         grid,
       ),
-    ).toEqual({ ...none, external: true });
+    ).toMatchObject({ ...none, external: true });
   });
 
   async function portOf(info: (args: unknown) => Promise<unknown>) {
@@ -192,16 +208,16 @@ describe("who a member is, from Slack's users.info (S-103, S-209)", () => {
       return usersInfo[answers[user] ?? ""];
     });
     const key = { appId: "A1", teamId: "T1" };
-    await expect(port.memberOf(key, "U01FULL")).resolves.toEqual(none);
-    await expect(port.memberOf(key, "U03SCG")).resolves.toEqual({
+    await expect(port.memberOf(key, "U01FULL")).resolves.toMatchObject(none);
+    await expect(port.memberOf(key, "U03SCG")).resolves.toMatchObject({
       ...none,
       guest: true,
     });
-    await expect(port.memberOf(key, "U04EXT")).resolves.toEqual({
+    await expect(port.memberOf(key, "U04EXT")).resolves.toMatchObject({
       ...none,
       external: true,
     });
-    await expect(port.memberOf(key, "U08GONE")).resolves.toEqual({
+    await expect(port.memberOf(key, "U08GONE")).resolves.toMatchObject({
       ...none,
       deactivated: true,
     });

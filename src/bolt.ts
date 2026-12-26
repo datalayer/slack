@@ -321,7 +321,7 @@ function boltApp(config: Config, options: BoltAppOptions): App {
               response.end(
                 page(
                   "@Datalayer is installed",
-                  `@Datalayer answers in ${escapeHtml(team)} as the application you installed it for. Each person connects their own Datalayer account from @Datalayer's Home in Slack. <a href="${escapeHtml(config.DATALAYER_WEB_URL)}/docs/slack">Read the guide</a>.`,
+                  `@Datalayer answers in ${escapeHtml(team)} as the application you installed it for. Each person connects their own Datalayer account from @Datalayer's Home in Slack. <a href="${escapeHtml(config.DATALAYER_WEB_URL)}/docs/agents/channels#slack">Read the guide</a>.`,
                 ),
               );
             },
@@ -332,7 +332,7 @@ function boltApp(config: Config, options: BoltAppOptions): App {
               response.end(
                 page(
                   "@Datalayer was not installed",
-                  `The install did not finish: its code from Datalayer was used, it expired (ten minutes), or Slack did not confirm it. Install again from the application's Deploy tab in Datalayer. <a href="${escapeHtml(config.DATALAYER_WEB_URL)}/docs/slack">Read the guide</a>.`,
+                  `The install did not finish: its code from Datalayer was used, it expired (ten minutes), or Slack did not confirm it. Install again from the application's Deploy tab in Datalayer. <a href="${escapeHtml(config.DATALAYER_WEB_URL)}/docs/agents/channels#slack">Read the guide</a>.`,
                 ),
               );
             },

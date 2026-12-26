@@ -34,6 +34,8 @@ export type SlackMember = Readonly<{
   external: boolean;
   /** Deactivated in Slack (`deleted`): unlinked and answered nothing (S-103). */
   deactivated: boolean;
+  /** The name Slack shows for the member: said beside what they post in a session's channel. */
+  name?: string;
 }>;
 
 /** The fields of Slack's `users.info` user that @Datalayer reads. */
@@ -42,6 +44,9 @@ export type SlackUserInfo = Readonly<{
   is_restricted?: boolean;
   is_ultra_restricted?: boolean;
   is_stranger?: boolean;
+  name?: string;
+  profile?: Readonly<{ display_name?: string; real_name?: string }>;
+  real_name?: string;
   team_id?: string;
   enterprise_user?: Readonly<{ enterprise_id?: string }>;
 }>;
@@ -119,5 +124,11 @@ export function slackMemberOf(
     deactivated: user.deleted === true,
     external: user.is_stranger === true || (homeElsewhere && !sameEnterprise),
     guest: user.is_restricted === true || user.is_ultra_restricted === true,
+    name:
+      user.profile?.display_name ||
+      user.profile?.real_name ||
+      user.real_name ||
+      user.name ||
+      undefined,
   };
 }

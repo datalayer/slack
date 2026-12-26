@@ -198,7 +198,9 @@ describe("resolving a Slack message to a person and an application (S-202)", () 
     expect(said[0]).toContain("does not answer guests of this workspace");
     expect(said[1]).toContain("people of another organization");
     for (const words of said) {
-      expect(words).toContain("/docs/slack#limits-and-availability");
+      expect(words).toContain(
+        "/docs/agents/channels#slack-limits-and-availability",
+      );
       expect(words).not.toContain("hosts/link");
     }
     expect(slack.lookedUp).toEqual(["U1", "U2"]);
