@@ -42,7 +42,10 @@
 #        DATABASE_URL; agent-runtimes 1.6.41.
 # 0.1.14: on agent-runtimes 1.13.31 (slack#2): hosts at /agents/hosts, a deployment's agent by its
 #        agentspec_uid / agentspec_name, each thread a session of the agent (<AGENT_ULID>:<SESSION_ULID>).
-VERSION ?= 0.1.14
+# 0.1.15: session channels (a Slack channel declared by a session: an @Datalayer mention there is a
+#        message of the session, answered in its thread; Slack Connect refused); doc links to each
+#        channel's own page.
+VERSION ?= 0.1.15
 REGISTRY ?= $(DATALAYER_DOCKER_REGISTRY)
 EXPORT := $(HOME)/.cache/slack-export-$(shell git rev-parse --short HEAD)
 
