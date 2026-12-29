@@ -45,7 +45,9 @@
 # 0.1.15: session channels (a Slack channel declared by a session: an @Datalayer mention there is a
 #        message of the session, answered in its thread; Slack Connect refused); doc links to each
 #        channel's own page.
-VERSION ?= 0.1.15
+# 0.1.16: any agent shipped to one channel or to any channel (agent-runtimes 1.14.20's portable hosts:
+#        resolveApplication, the any-channel deployment, not-shipped-here).
+VERSION ?= 0.1.16
 REGISTRY ?= $(DATALAYER_DOCKER_REGISTRY)
 EXPORT := $(HOME)/.cache/slack-export-$(shell git rev-parse --short HEAD)
 
