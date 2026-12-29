@@ -52,6 +52,7 @@ export const KINDS = {
   channels: "channel_bindings",
   customApp: "custom_app",
   defaultApplication: "app_default",
+  anywhereApplication: "app_anywhere",
   delivery: "delivery",
   eventPolicy: "event_policy",
   finished: "finished_event",
@@ -419,6 +420,33 @@ export class SolrSlackStore implements SlackStore {
   ): Promise<void> {
     await this.records.put(
       KINDS.defaultApplication,
+      installationKey(key),
+      { applicationId },
+      of(key),
+    );
+  }
+
+  async getAnywhereApplication(
+    key: SlackInstallationKey,
+  ): Promise<string | undefined> {
+    return (
+      await this.records.get<{ applicationId: string }>(
+        KINDS.anywhereApplication,
+        installationKey(key),
+      )
+    )?.applicationId;
+  }
+
+  async setAnywhereApplication(
+    key: SlackInstallationKey,
+    applicationId: string | undefined,
+  ): Promise<void> {
+    if (!applicationId) {
+      await this.records.remove(KINDS.anywhereApplication, installationKey(key));
+      return;
+    }
+    await this.records.put(
+      KINDS.anywhereApplication,
       installationKey(key),
       { applicationId },
       of(key),

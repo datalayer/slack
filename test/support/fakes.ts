@@ -245,7 +245,13 @@ export const installationKey = { appId: "A1", teamId: "T1" } as const;
 export async function installedStore(
   options: {
     defaultApplication?: string;
-    allow?: Array<{ id: string; name: string; directOnly?: boolean }>;
+    /** The application answering in any channel: the default unless said; `null`, none. */
+    anywhere?: string | null;
+    allow?: Array<{
+      id: string;
+      name: string;
+      scope?: "anywhere" | "channels" | "direct";
+    }>;
   } = {},
 ): Promise<MemorySlackStore> {
   const store = new MemorySlackStore();
@@ -263,19 +269,22 @@ export async function installedStore(
       installationKey,
       options.defaultApplication,
     );
+  const anywhere =
+    options.anywhere === undefined
+      ? options.defaultApplication
+      : (options.anywhere ?? undefined);
+  await store.setAnywhereApplication(installationKey, anywhere);
   if (options.allow)
     await store.putAllowances(
       installationKey,
       options.allow.map((one) => ({
         ...installationKey,
         applicationId: one.id,
-        channelPolicy: one.directOnly
-          ? ("direct-only" as const)
-          : ("channels" as const),
         configuredBy: "owner",
         enabled: true,
         isDefault: one.id === options.defaultApplication,
         name: one.name,
+        scope: one.scope ?? (one.id === anywhere ? "anywhere" : "direct"),
         updatedAt: new Date(0).toISOString(),
       })),
     );

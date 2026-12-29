@@ -2,6 +2,7 @@ import type { Starter } from "@datalayer/agent-runtimes/lib/portable/hosts";
 import type { HomeView, KnownBlock } from "@slack/types";
 
 import type {
+  AppAllowance,
   EventPolicy,
   SlackInstallationKey,
   StarterSource,
@@ -32,6 +33,13 @@ export const HOME_WORDS = {
   quiet: "Quiet: one status line",
   noisy: "Noisy: every step it took, listed",
 } as const;
+
+/** Where each application answers, after its name on Home: said, never what routes a turn. */
+export const SCOPE_WORDS: Record<AppAllowance["scope"], string> = {
+  anywhere: " — any channel",
+  channels: " — its channels",
+  direct: " — direct messages only",
+};
 
 /** The person's choice of quiet or noisy answers (S-308), the one in force selected. */
 function eventsBlocks(events: EventPolicy): KnownBlock[] {
@@ -203,7 +211,7 @@ export async function homeView(
                 .slice(0, 20)
                 .map(
                   (one) =>
-                    `• ${escapeSlack(one.name)}${one.isDefault ? " (default)" : ""}${one.channelPolicy === "direct-only" ? " — direct messages only" : ""}`,
+                    `• ${escapeSlack(one.name)}${one.isDefault ? " (default)" : ""}${SCOPE_WORDS[one.scope]}`,
                 )
                 .join("\n")}`,
             },

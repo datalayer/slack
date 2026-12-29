@@ -140,18 +140,18 @@ async function storeWithApplications(): Promise<MemorySlackStore> {
     {
       ...allowance,
       applicationId: "dep-1",
-      channelPolicy: "channels",
       enabled: true,
       isDefault: true,
       name: "Launch Review",
+      scope: "anywhere",
     },
     {
       ...allowance,
       applicationId: "dep-2",
-      channelPolicy: "direct-only",
       enabled: true,
       isDefault: false,
       name: "Desk",
+      scope: "direct",
     },
   ]);
   return store;
@@ -164,7 +164,7 @@ describe("Block Kit snapshots and limits (S-406)", () => {
       expect(message).toMatchSnapshot();
     });
 
-  it("the application selector, in a channel and as a switch", async () => {
+  it("the application selector, in a direct message and as a switch", async () => {
     const store = await storeWithApplications();
     const routing = new TurnRouting(
       store,
@@ -174,7 +174,7 @@ describe("Block Kit snapshots and limits (S-406)", () => {
     );
     const allowances = await store.getAllowances(key);
     const channel = routing.selector(allowances, {
-      channelId: "C1",
+      channelId: "D1",
       eventId: "Ev1",
     });
     const switching = routing.selector(

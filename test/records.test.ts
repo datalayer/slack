@@ -96,7 +96,7 @@ function suite(name: string, fresh: () => Promise<Opened>) {
       await installed(store);
       const allowance = {
         ...key,
-        channelPolicy: "channels" as const,
+        scope: "anywhere" as const,
         configuredBy: "owner",
         enabled: true,
         isDefault: true,
@@ -107,7 +107,7 @@ function suite(name: string, fresh: () => Promise<Opened>) {
         {
           ...allowance,
           applicationId: "dep-2",
-          channelPolicy: "direct-only",
+          scope: "direct",
           isDefault: false,
           name: "Desk",
         },

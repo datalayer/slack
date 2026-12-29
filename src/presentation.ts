@@ -377,13 +377,18 @@ export class TurnPresentation extends TurnState {
                 type: "overflow" as const,
                 action_id: THREAD_MENU_ACTION,
                 options: [
-                  {
-                    text: {
-                      type: "plain_text" as const,
-                      text: "Use another application",
-                    },
-                    value: USE_ANOTHER,
-                  },
+                  // In a channel only the application shipped there answers: no other to switch to.
+                  ...(options.direct
+                    ? [
+                        {
+                          text: {
+                            type: "plain_text" as const,
+                            text: "Use another application",
+                          },
+                          value: USE_ANOTHER,
+                        },
+                      ]
+                    : []),
                   {
                     text: { type: "plain_text" as const, text: "Start over" },
                     value: START_OVER,

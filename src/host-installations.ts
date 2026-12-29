@@ -4,6 +4,7 @@ import {
   type DeliverySecret,
   type HostProvider,
   type DatalayerHostClient,
+  scopeOf,
 } from "@datalayer/agent-runtimes/lib/portable/hosts";
 
 import {
@@ -250,9 +251,7 @@ export class HostInstallations implements AccountLinks {
       self.deployments.map((one) => ({
         ...key,
         applicationId: one.uid,
-        channelPolicy: self.directOnly.includes(one.uid)
-          ? ("direct-only" as const)
-          : ("channels" as const),
+        scope: scopeOf(self, one.uid),
         configuredBy: self.accountUid,
         enabled: one.alwaysOn && !self.paused,
         isDefault: one.uid === self.defaultDeployment,
@@ -262,6 +261,7 @@ export class HostInstallations implements AccountLinks {
     );
     if (self.defaultDeployment)
       await this.store.setDefaultApplication(key, self.defaultDeployment);
+    await this.store.setAnywhereApplication(key, self.anywhere || undefined);
     await this.store.putChannelBindings(
       key,
       self.channels.map((channel) => ({

@@ -126,11 +126,12 @@ function boltOf(
 }
 
 describe("Use another application through the Bolt handlers (S-208)", () => {
-  it("carries the thread in the private selector and switches that thread from it", async () => {
+  it("carries the direct message's thread in the private selector and switches that thread from it", async () => {
     const store = await installedStore({ allow, defaultApplication: "dep-1" });
     const { agents, press, service, slack } = boltOf(store);
-    await service.handlePrompt(promptOf(), "B1");
-    const before = await store.getThread(promptOf());
+    const direct = promptOf({ channelId: "D1" });
+    await service.handlePrompt(direct, "B1");
+    const before = await store.getThread(direct);
 
     // The finished answer's menu, in the thread.
     await press({
@@ -142,8 +143,8 @@ describe("Use another application through the Bolt handlers (S-208)", () => {
           type: "overflow",
         },
       ],
-      channel: { id: "C1" },
-      container: { channel_id: "C1", message_ts: "2.0", type: "message" },
+      channel: { id: "D1" },
+      container: { channel_id: "D1", message_ts: "2.0", type: "message" },
       message: { thread_ts: "1.0", ts: "2.0" },
       user: { id: "U1", team_id: "T1" },
     });
@@ -153,7 +154,7 @@ describe("Use another application through the Bolt handlers (S-208)", () => {
     const option = JSON.stringify(selector.blocks).match(
       /\\"app\\":\\"dep-2\\"[^}]*}/,
     );
-    expect(option?.[0]).toContain('\\"c\\":\\"C1\\"');
+    expect(option?.[0]).toContain('\\"c\\":\\"D1\\"');
     expect(option?.[0]).toContain('\\"t\\":\\"1.0\\"');
     const select = (
       selector.blocks[1] as {
@@ -172,23 +173,23 @@ describe("Use another application through the Bolt handlers (S-208)", () => {
             type: "static_select",
           },
         ],
-        channel: { id: "C1" },
-        container: { channel_id: "C1", is_ephemeral: true, type: "message" },
+        channel: { id: "D1" },
+        container: { channel_id: "D1", is_ephemeral: true, type: "message" },
         user: { id: user, team_id: "T1" },
       });
     await pressSelect("U2"); // Bob did not open the session.
     expect(slack.of("private").at(-1)?.message?.text).toContain(
       "not available to you",
     );
-    expect(await store.getThread(promptOf())).toEqual(before);
+    expect(await store.getThread(direct)).toEqual(before);
 
     await pressSelect("U1");
-    expect(await store.getThread(promptOf())).toBeUndefined();
-    expect(await store.getArchivedThreads(promptOf())).toEqual([before]);
+    expect(await store.getThread(direct)).toBeUndefined();
+    expect(await store.getArchivedThreads(direct)).toEqual([before]);
 
     // The next mention opens a new generation with the chosen application.
-    await service.handlePrompt(promptOf({ eventId: "Ev2" }), "B1");
-    expect(await store.getThread(promptOf())).toMatchObject({
+    await service.handlePrompt({ ...direct, eventId: "Ev2" }, "B1");
+    expect(await store.getThread(direct)).toMatchObject({
       applicationId: "dep-2",
     });
     expect(agents.requests.at(-1)?.sessionId).not.toBe(before?.sessionId);
@@ -255,38 +256,32 @@ describe("Use another application through the Bolt handlers (S-208)", () => {
     expect(next?.sessionId).not.toBe(archived[0]?.sessionId);
   });
 
-  it("offers no direct-only application in a channel's selector, and offers it in a DM", async () => {
+  it("offers every enabled application in a direct message's selector", async () => {
     const store = await installedStore({
-      allow: [
-        ...allow,
-        { directOnly: true, id: "dep-3", name: "Private Desk" },
-      ],
+      allow: [...allow, { id: "dep-3", name: "Private Desk" }],
       defaultApplication: "dep-1",
     });
     const { press, service, slack } = boltOf(store);
-    for (const channelId of ["C1", "D1"]) {
-      await service.handlePrompt(
-        promptOf({ channelId, eventId: `Ev-${channelId}` }),
-        "B1",
-      );
-      await press({
-        actions: [
-          {
-            action_id: THREAD_MENU_ACTION,
-            action_ts: `9.${channelId}`,
-            selected_option: { value: USE_ANOTHER },
-            type: "overflow",
-          },
-        ],
-        channel: { id: channelId },
-        message: { thread_ts: "1.0", ts: "2.0" },
-        user: { id: "U1", team_id: "T1" },
-      });
-      const offered = JSON.stringify(slack.of("private").at(-1)?.message);
-      expect(offered).toContain("Desk");
-      if (channelId === "C1") expect(offered).not.toContain("dep-3");
-      else expect(offered).toContain("dep-3");
-    }
+    await service.handlePrompt(
+      promptOf({ channelId: "D1", eventId: "Ev-D1" }),
+      "B1",
+    );
+    await press({
+      actions: [
+        {
+          action_id: THREAD_MENU_ACTION,
+          action_ts: "9.D1",
+          selected_option: { value: USE_ANOTHER },
+          type: "overflow",
+        },
+      ],
+      channel: { id: "D1" },
+      message: { thread_ts: "1.0", ts: "2.0" },
+      user: { id: "U1", team_id: "T1" },
+    });
+    const offered = JSON.stringify(slack.of("private").at(-1)?.message);
+    expect(offered).toContain("Desk");
+    expect(offered).toContain("dep-3");
   });
 });
 

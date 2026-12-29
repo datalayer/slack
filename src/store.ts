@@ -69,6 +69,10 @@ export interface SlackStore extends QuotaStore {
     approvalId: string,
   ): Promise<ApprovalCard[]>;
   getDefaultApplication(key: SlackInstallationKey): Promise<string | undefined>;
+  /** The one application answering in any channel the app is invited to, if any. */
+  getAnywhereApplication(
+    key: SlackInstallationKey,
+  ): Promise<string | undefined>;
   getInstallation(
     key: SlackInstallationKey,
   ): Promise<SlackInstallation | undefined>;
@@ -108,6 +112,11 @@ export interface SlackStore extends QuotaStore {
   setDefaultApplication(
     key: SlackInstallationKey,
     applicationId: string,
+  ): Promise<void>;
+  /** Keep the any-channel application Datalayer answered; none: forgotten. */
+  setAnywhereApplication(
+    key: SlackInstallationKey,
+    applicationId: string | undefined,
   ): Promise<void>;
 
   /** The applications the installation allows, as last read from Datalayer. */
@@ -209,6 +218,7 @@ export function turnIsStale(
 /** Development and test store. Production configuration rejects it. */
 export class MemorySlackStore implements SlackStore {
   readonly #applications = new Map<string, string>();
+  readonly #anywhere = new Map<string, string>();
   readonly #cards = new Map<string, ApprovalCard[]>();
   readonly #events = new Set<string>();
   readonly #installations = new Map<string, SlackInstallation>();
@@ -282,6 +292,7 @@ export class MemorySlackStore implements SlackStore {
     const prefix = `${installationKey(key)}:`;
     this.#installations.delete(installationKey(key));
     this.#applications.delete(installationKey(key));
+    this.#anywhere.delete(installationKey(key));
     this.#allowances.delete(installationKey(key));
     for (const map of [
       this.#links,
@@ -310,6 +321,12 @@ export class MemorySlackStore implements SlackStore {
     key: SlackInstallationKey,
   ): Promise<string | undefined> {
     return this.#applications.get(installationKey(key));
+  }
+
+  async getAnywhereApplication(
+    key: SlackInstallationKey,
+  ): Promise<string | undefined> {
+    return this.#anywhere.get(installationKey(key));
   }
 
   async getInstallation(
@@ -413,6 +430,14 @@ export class MemorySlackStore implements SlackStore {
     applicationId: string,
   ): Promise<void> {
     this.#applications.set(installationKey(key), applicationId);
+  }
+
+  async setAnywhereApplication(
+    key: SlackInstallationKey,
+    applicationId: string | undefined,
+  ): Promise<void> {
+    if (applicationId) this.#anywhere.set(installationKey(key), applicationId);
+    else this.#anywhere.delete(installationKey(key));
   }
 
   async getAllowances(key: SlackInstallationKey): Promise<AppAllowance[]> {

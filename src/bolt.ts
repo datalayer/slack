@@ -922,7 +922,9 @@ export async function seedDevelopmentInstallation(
     updatedAt: new Date().toISOString(),
   });
   if (config.DATALAYER_DEFAULT_APP_ID) {
+    // Development's one application answers in direct messages and in any channel it is invited to.
     await store.setDefaultApplication(key, config.DATALAYER_DEFAULT_APP_ID);
+    await store.setAnywhereApplication(key, config.DATALAYER_DEFAULT_APP_ID);
   }
   if (config.DATALAYER_DEV_PRINCIPAL_ID && config.DATALAYER_DEV_SLACK_USER_ID) {
     await store.putUserLink({

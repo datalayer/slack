@@ -39,7 +39,7 @@ Launch Review",
     {
       "text": {
         "text": "*Applications you can ask from Slack*
-• Launch Review (default)
+• Launch Review (default) — any channel
 • Desk — direct messages only",
         "type": "mrkdwn",
       },
@@ -203,7 +203,7 @@ Launch Review",
     {
       "text": {
         "text": "*Applications you can ask from Slack*
-• Launch Review (default)
+• Launch Review (default) — any channel
 • Desk — direct messages only",
         "type": "mrkdwn",
       },
@@ -344,13 +344,6 @@ exports[`Block Kit snapshots and limits (S-406) > a failed turn: within Slack's 
           "options": [
             {
               "text": {
-                "text": "Use another application",
-                "type": "plain_text",
-              },
-              "value": "use-another-application",
-            },
-            {
-              "text": {
                 "text": "Start over",
                 "type": "plain_text",
               },
@@ -401,13 +394,6 @@ exports[`Block Kit snapshots and limits (S-406) > a finished answer in noisy mod
         {
           "action_id": "datalayer_thread_menu",
           "options": [
-            {
-              "text": {
-                "text": "Use another application",
-                "type": "plain_text",
-              },
-              "value": "use-another-application",
-            },
             {
               "text": {
                 "text": "Start over",
@@ -477,13 +463,6 @@ B       Low\`\`\`",
         {
           "action_id": "datalayer_thread_menu",
           "options": [
-            {
-              "text": {
-                "text": "Use another application",
-                "type": "plain_text",
-              },
-              "value": "use-another-application",
-            },
             {
               "text": {
                 "text": "Start over",
@@ -634,13 +613,6 @@ exports[`Block Kit snapshots and limits (S-406) > a stopped turn: within Slack's
           "options": [
             {
               "text": {
-                "text": "Use another application",
-                "type": "plain_text",
-              },
-              "value": "use-another-application",
-            },
-            {
-              "text": {
                 "text": "Start over",
                 "type": "plain_text",
               },
@@ -684,13 +656,6 @@ exports[`Block Kit snapshots and limits (S-406) > a streamed answer's stop block
         {
           "action_id": "datalayer_thread_menu",
           "options": [
-            {
-              "text": {
-                "text": "Use another application",
-                "type": "plain_text",
-              },
-              "value": "use-another-application",
-            },
             {
               "text": {
                 "text": "Start over",
@@ -1061,7 +1026,7 @@ exports[`Block Kit snapshots and limits (S-406) > an expired card: within Slack'
 }
 `;
 
-exports[`Block Kit snapshots and limits (S-406) > the application selector, in a channel and as a switch 1`] = `
+exports[`Block Kit snapshots and limits (S-406) > the application selector, in a direct message and as a switch 1`] = `
 {
   "blocks": [
     {
@@ -1083,6 +1048,13 @@ exports[`Block Kit snapshots and limits (S-406) > the application selector, in a
               },
               "value": "{"app":"dep-1","ev":"Ev1"}",
             },
+            {
+              "text": {
+                "text": "Desk",
+                "type": "plain_text",
+              },
+              "value": "{"app":"dep-2","ev":"Ev1"}",
+            },
           ],
           "placeholder": {
             "text": "Choose an application",
@@ -1098,7 +1070,7 @@ exports[`Block Kit snapshots and limits (S-406) > the application selector, in a
 }
 `;
 
-exports[`Block Kit snapshots and limits (S-406) > the application selector, in a channel and as a switch 2`] = `
+exports[`Block Kit snapshots and limits (S-406) > the application selector, in a direct message and as a switch 2`] = `
 {
   "blocks": [
     {

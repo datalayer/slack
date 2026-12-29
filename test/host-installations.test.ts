@@ -517,7 +517,7 @@ describe("What the installation allows, read from Datalayer (S-104, S-105, S-403
               { id: "C0DENY", state: "deny" },
               { id: "C0DESK", state: "allow", deployment: "dep-2" },
             ],
-            direct_only: ["dep-2"],
+            anywhere: "dep-1",
             paused: false,
           },
         }),
@@ -527,39 +527,40 @@ describe("What the installation allows, read from Datalayer (S-104, S-105, S-403
     const allowed = await store.getAllowances(active);
     expect(
       allowed.map(
-        ({ applicationId, channelPolicy, enabled, isDefault, name }) => ({
+        ({ applicationId, enabled, isDefault, name, scope }) => ({
           applicationId,
-          channelPolicy,
           enabled,
           isDefault,
           name,
+          scope,
         }),
       ),
     ).toEqual([
       {
         applicationId: "dep-1",
-        channelPolicy: "channels",
         enabled: true,
         isDefault: true,
         name: "Launch Review",
+        scope: "anywhere",
       },
       {
         applicationId: "dep-2",
-        channelPolicy: "direct-only",
         enabled: true,
         isDefault: false,
         name: "Desk",
+        scope: "channels",
       },
       // Not always on: it answers nobody, so it is not offered.
       {
         applicationId: "dep-3",
-        channelPolicy: "channels",
         enabled: false,
         isDefault: false,
         name: "Off",
+        scope: "direct",
       },
     ]);
     await expect(store.getDefaultApplication(active)).resolves.toBe("dep-1");
+    await expect(store.getAnywhereApplication(active)).resolves.toBe("dep-1");
     await expect(
       store.getChannelBinding(active, "C0DENY"),
     ).resolves.toMatchObject({ state: "deny" });
@@ -629,6 +630,7 @@ describe("Datalayer's channel rules hold at the next mention (S-403)", () => {
     let channels: Array<Record<string, string>> = [
       { id: "C1", state: "allow", deployment: "dep-2" },
     ];
+    let anywhere = "dep-1";
     const { calls, fetchImplementation } = wire({
       [route("self")]: () =>
         Response.json({
@@ -647,6 +649,7 @@ describe("Datalayer's channel rules hold at the next mention (S-403)", () => {
               { uid: "dep-2", agentspec_name: "Desk", always_on: true },
             ],
             channels,
+            anywhere,
             paused: false,
           },
         }),
@@ -678,7 +681,7 @@ describe("Datalayer's channel rules hold at the next mention (S-403)", () => {
       [expect.stringContaining("turned off in this channel")],
     );
 
-    // The rule removed at Datalayer is gone here: the default answers again.
+    // The rule removed at Datalayer is gone here: the any-channel agent answers again.
     channels = [];
     await service.handlePrompt(
       promptOf({ eventId: "Ev3", threadTs: "3.0" }),
@@ -691,6 +694,20 @@ describe("Datalayer's channel rules hold at the next mention (S-403)", () => {
     await expect(store.getChannelBinding(active, "C1")).resolves.toBe(
       undefined,
     );
-    expect(calls.filter((call) => call.key === route("self"))).toHaveLength(3);
+
+    // No agent in any channel any more: the channel shipped none, nobody answers.
+    anywhere = "";
+    await service.handlePrompt(
+      promptOf({ eventId: "Ev4", threadTs: "4.0" }),
+      "B1",
+    );
+    expect(agents.requests).toHaveLength(2);
+    expect(slack.of("private").at(-1)?.message?.text).toContain(
+      "No agent was shipped to this channel yet",
+    );
+    await expect(store.getAnywhereApplication(active)).resolves.toBe(
+      undefined,
+    );
+    expect(calls.filter((call) => call.key === route("self"))).toHaveLength(4);
   });
 });

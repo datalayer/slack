@@ -39,8 +39,8 @@ export type Refusal =
   | "deactivated"
   | "not-linked"
   | "channel-denied"
+  | "not-shipped-here"
   | "not-allowed"
-  | "direct-only"
   | "no-application"
   | "no-access";
 
@@ -63,11 +63,14 @@ const visibilityOf = (
 
 /**
  * Resolve a Slack message to the person and application its turn runs as
- * (S-202): active installation → not a shared channel →
- * linked person → application (the thread's own, else an explicit choice,
- * else the channel's, else the workspace default) → the application allowed
- * here and in this kind of conversation. Datalayer's exchange then checks
- * the person may open it, at every turn; nothing here authorizes alone.
+ * (S-202): active installation → not a shared channel → linked person →
+ * application → the application allowed. In a direct message: the thread's
+ * own, else an explicit choice, else the workspace default. In a channel,
+ * only the application shipped there: the one the channel is bound to, else
+ * the workspace's any-channel application; nobody in a channel turned off or
+ * shipped none. Each lookup is one kept record of the installation, read by
+ * its key. Datalayer's exchange then checks the same rule and that the
+ * person may open it, at every turn; nothing here authorizes alone.
  */
 export class TurnRouting {
   constructor(
@@ -146,11 +149,12 @@ export class TurnRouting {
     const visibility = visibilityOf(prompt);
     const allowances = await this.store.getAllowances(key);
     const binding = await this.store.getThread(prompt);
-    // The shared order (DISCORD DC-004): the thread's own (switching is
-    // explicit, S-208), the choice, the next session's, the channel's, the
-    // workspace default; then allowed here and in this kind of conversation.
+    // The shared rule (agent-runtimes' portable hosts): in a direct message
+    // the thread's own (switching is explicit, S-208), the choice, the next
+    // session's, the workspace default; in a channel the one shipped there.
     const resolution = await resolveApplication({
       allowances,
+      anywhere: () => this.store.getAnywhereApplication(key),
       channel: () => this.store.getChannelBinding(key, prompt.channelId),
       defaultApplication: () => this.store.getDefaultApplication(key),
       explicit: prompt.applicationId,
@@ -168,6 +172,16 @@ export class TurnRouting {
               text: `@Datalayer is turned off in this channel by your Datalayer administrator. Ask it in a direct message instead. ${this.#docs("developer-administration")}`,
             },
           };
+        case "not-shipped-here":
+          return {
+            ok: false,
+            refusal: "not-shipped-here",
+            message: {
+              text: resolution.allowance
+                ? `${escapeSlack(resolution.allowance.name)} does not answer in this channel any more. Mention @Datalayer in a new message to ask the agent shipped here, or ask in a direct message. ${this.#docs("ship-an-agent")}`
+                : `No agent was shipped to this channel yet. The agent's owner ships one here from Datalayer with this channel's id, ${prompt.channelId}; meanwhile ask in a direct message. ${this.#docs("ship-an-agent")}`,
+            },
+          };
         case "no-application":
           return {
             ok: false,
@@ -180,14 +194,6 @@ export class TurnRouting {
             refusal: "not-allowed",
             message: {
               text: `That application is no longer available from Slack in this workspace. ${this.#docs("developer-administration")}`,
-            },
-          };
-        case "direct-only":
-          return {
-            ok: false,
-            refusal: "direct-only",
-            message: {
-              text: `${escapeSlack(resolution.allowance?.name ?? "This application")} answers only in a direct message with @Datalayer. Open @Datalayer's Messages tab and ask there.`,
             },
           };
       }
@@ -204,7 +210,7 @@ export class TurnRouting {
     };
   }
 
-  /** The private selector over the applications the installation allows (S-208). */
+  /** The private selector over the applications the installation allows (S-208): asked in a direct message only. */
   selector(
     allowances: readonly AppAllowance[],
     prompt: Pick<IncomingPrompt, "channelId" | "eventId">,
@@ -215,7 +221,7 @@ export class TurnRouting {
      */
     switching?: Pick<ThreadKey, "channelId" | "threadTs">,
   ): SlackMessage {
-    const usable = usableAllowances(allowances, visibilityOf(prompt));
+    const usable = usableAllowances(allowances);
     if (usable.length === 0)
       return {
         text: `No application is available from Slack here yet. Ask a Datalayer owner to choose one from the application's Deploy tab. ${this.#docs("developer-administration")}`,

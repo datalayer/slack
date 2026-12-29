@@ -62,32 +62,49 @@ describe("resolving a Slack message to a person and an application (S-202)", () 
     expect(run.slack.of("chat.postMessage")).toHaveLength(0);
   });
 
-  it("offers the private selector when no application is set, and holds the prompt", async () => {
+  it("offers the private selector in a direct message when no application is set, and holds the prompt", async () => {
     const store = await installedStore({
       allow: [
         { id: "dep-1", name: "Launch Review" },
-        { id: "dep-2", name: "Desk", directOnly: true },
+        { id: "dep-2", name: "Desk" },
       ],
     });
     const run = serviceOf(store);
-    await run.service.handlePrompt(promptOf(), "B1");
+    const direct = promptOf({ channelId: "D1" });
+    await run.service.handlePrompt(direct, "B1");
     const selector = run.slack.of("private")[0]?.message;
     expect(JSON.stringify(selector?.blocks)).toContain("Launch Review");
-    // A direct-only application is not offered in a channel.
-    expect(JSON.stringify(selector?.blocks)).not.toContain("Desk");
+    expect(JSON.stringify(selector?.blocks)).toContain("Desk");
     expect(run.agents.requests).toHaveLength(0);
     await expect(
-      store.takeHeldPrompt(promptOf(), "Ev1", "U1"),
+      store.takeHeldPrompt(direct, "Ev1", "U1"),
     ).resolves.toMatchObject({ eventId: "Ev1" });
   });
 
   it("says no application is available when the installation allows none", async () => {
     const store = await installedStore();
     const run = serviceOf(store);
-    await run.service.handlePrompt(promptOf(), "B1");
+    await run.service.handlePrompt(promptOf({ channelId: "D1" }), "B1");
     expect(texts(run.slack, "private")[0]).toContain(
       "No application is available from Slack here yet",
     );
+    expect(run.agents.requests).toHaveLength(0);
+  });
+
+  it("offers no selector in a channel no agent was shipped to: it says the channel's id", async () => {
+    const store = await installedStore({
+      allow: [{ id: "dep-1", name: "Launch Review" }],
+      anywhere: null,
+      defaultApplication: "dep-1",
+    });
+    const run = serviceOf(store);
+    await run.service.handlePrompt(promptOf(), "B1");
+    const said = texts(run.slack, "private")[0];
+    expect(said).toContain("No agent was shipped to this channel yet");
+    expect(said).toContain("C1");
+    expect(
+      JSON.stringify(run.slack.of("private")[0]?.message.blocks ?? []),
+    ).not.toContain("Launch Review");
     expect(run.agents.requests).toHaveLength(0);
   });
 
@@ -111,7 +128,7 @@ describe("resolving a Slack message to a person and an application (S-202)", () 
     expect(run.agents.requests).toHaveLength(0);
   });
 
-  it("uses the channel's own application before the workspace default", async () => {
+  it("uses the channel's own application before the any-channel one", async () => {
     const store = await installedStore({ defaultApplication: "dep-1" });
     await store.putChannelBindings(promptOf(), [
       {
@@ -127,18 +144,34 @@ describe("resolving a Slack message to a person and an application (S-202)", () 
     const run = serviceOf(store);
     await run.service.handlePrompt(promptOf(), "B1");
     expect(run.agents.requests[0]?.applicationId).toBe("dep-2");
+    await run.service.handlePrompt(
+      promptOf({ channelId: "C2", eventId: "Ev2", threadTs: "2.0" }),
+      "B1",
+    );
+    expect(run.agents.requests[1]?.applicationId).toBe("dep-1");
   });
 
-  it("uses an explicit choice before the channel and the default", async () => {
+  it("takes an explicit choice in a direct message, never one not shipped to the channel", async () => {
     const store = await installedStore({ defaultApplication: "dep-1" });
     const run = serviceOf(store);
-    await run.service.handlePrompt(promptOf({ applicationId: "dep-3" }), "B1");
+    await run.service.handlePrompt(
+      promptOf({ applicationId: "dep-3", channelId: "D1" }),
+      "B1",
+    );
     expect(run.agents.requests[0]?.applicationId).toBe("dep-3");
+    await run.service.handlePrompt(
+      promptOf({ applicationId: "dep-3", eventId: "Ev2", threadTs: "2.0" }),
+      "B1",
+    );
+    expect(texts(run.slack, "private")[0]).toContain(
+      "No agent was shipped to this channel yet",
+    );
+    expect(run.agents.requests).toHaveLength(1);
   });
 
-  it("refuses an application no longer allowed, and a direct-only one in a channel", async () => {
+  it("refuses an application no longer allowed, and one no longer shipped to the channel", async () => {
     const store = await installedStore({
-      allow: [{ id: "dep-2", name: "Desk", directOnly: true }],
+      allow: [{ id: "dep-2", name: "Desk" }],
       defaultApplication: "dep-1",
     });
     const run = serviceOf(store);
@@ -149,7 +182,7 @@ describe("resolving a Slack message to a person and an application (S-202)", () 
       "B1",
     );
     expect(texts(run.slack, "private")[1]).toContain(
-      "answers only in a direct message",
+      "Desk does not answer in this channel any more",
     );
     expect(run.agents.requests).toHaveLength(0);
   });
@@ -240,6 +273,7 @@ describe("resolving a Slack message to a person and an application (S-202)", () 
       updatedAt: new Date(0).toISOString(),
     });
     await store.setDefaultApplication(grid, "dep-1");
+    await store.setAnywhereApplication(grid, "dep-1");
     const slack = new FakeSlack();
     const run = serviceOf(store, new FakeAgents(), slack);
     await run.service.handlePrompt(

@@ -26,26 +26,26 @@ async function storeWithApplications(): Promise<MemorySlackStore> {
     {
       ...allowance,
       applicationId: "dep-1",
-      channelPolicy: "channels",
       enabled: true,
       isDefault: true,
       name: "Launch Review",
+      scope: "anywhere",
     },
     {
       ...allowance,
       applicationId: "dep-2",
-      channelPolicy: "direct-only",
       enabled: true,
       isDefault: false,
       name: "Desk <b>",
+      scope: "direct",
     },
     {
       ...allowance,
       applicationId: "dep-3",
-      channelPolicy: "channels",
       enabled: false,
       isDefault: false,
       name: "Paused One",
+      scope: "channels",
     },
   ]);
   return store;
@@ -116,7 +116,7 @@ describe("App Home (S-104)", () => {
     expect(text).toContain("Connected");
     expect(text).toContain("*Default application*\\nLaunch Review");
     expect(text).toContain("Applications you can ask from Slack");
-    expect(text).toContain("• Launch Review (default)");
+    expect(text).toContain("• Launch Review (default) — any channel");
     expect(text).toContain("• Desk &lt;b&gt; — direct messages only");
     expect(text).not.toContain("Paused One");
     expect(text).toContain(UNLINK_ACTION);

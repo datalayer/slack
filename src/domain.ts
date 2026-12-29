@@ -107,16 +107,23 @@ export type AppAllowance = SlackInstallationKey &
     name: string;
     enabled: boolean;
     isDefault: boolean;
-    /** Whether the application answers in channels, or in direct messages only. */
-    channelPolicy: "channels" | "direct-only";
+    /**
+     * Where it answers (said on App Home, never what routes): in any channel
+     * @Datalayer is invited to, in the channels bound to it, or in direct
+     * messages only.
+     */
+    scope: "anywhere" | "channels" | "direct";
     configuredBy: string;
     updatedAt: string;
   }>;
 
-/** A channel's own rule (`slack_channel_binding`): denied, or its default application. */
 /** How an answer shows its work (S-308): one status line, or every tool listed. */
 export type EventPolicy = "quiet" | "noisy";
 
+/**
+ * A channel's own rule (`channel_bindings`), as Datalayer keeps it: turned
+ * off (`deny`), or bound to the one application answering there (`allow`).
+ */
 export type ChannelBinding = SlackInstallationKey &
   Readonly<{
     channelId: string;

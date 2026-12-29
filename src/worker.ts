@@ -190,7 +190,7 @@ export class SlackWorker {
       this.store.getDefaultApplication(thread),
       this.store.getAllowances(thread),
     ]);
-    const allowance = usableAllowances(allowances, "direct").find(
+    const allowance = usableAllowances(allowances).find(
       (one) => one.applicationId === applicationId,
     );
     if (!applicationId || !allowance) return;

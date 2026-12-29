@@ -33,7 +33,7 @@ Added on 16 October 2026 (round 1):
 
 - **ingress**: each signed event is normalized without a network call (`src/ingress.ts`) and persisted once by its event id, with the job, in one transaction. It is acknowledged only after that (`processBeforeResponse`). Bolt checks the signature over the raw body. A timestamp more than five minutes away, in the past or the future, is refused in front of Bolt (`src/health.ts`). Bot, self, unsupported-subtype and channel (non-mention) messages are ignored.
 - **the turn worker** (`src/service.ts`, `src/routing.ts`, `src/worker.ts`):
-  - It resolves installation → shared channel (refused) → linked person → application. The application is the thread's own, else an explicit choice, else the channel's binding, else the workspace default. It must be allowed here and in this kind of conversation. Every refusal is private (ephemeral in a channel) and starts no run.
+  - It resolves installation → shared channel (refused) → linked person → application, as described in [Where an agent answers](#where-an-agent-answers). Every refusal is private (ephemeral in a channel) and starts no run.
   - One turn runs at a time per thread. A second prompt is refused privately while one runs. In Solr the claim runs under the thread's lock even before its first turn exists (`src/solr/records.ts`).
   - A long turn is not mistaken for a crashed one: its worker writes a heartbeat every minute, and its queue job renews its five-minute lease every minute. A redelivery resumes, and a new prompt takes over, only once the heartbeat stops.
   - _Stop_ names the run it stops.
@@ -63,6 +63,16 @@ Still missing:
 - Marketplace work.
 
 The service says this through configuration rather than using a workspace token as a human identity. Enterprise Grid organization-wide installation is refused on purpose until its ownership and routing model is implemented.
+
+### Where an agent answers
+
+An agent's owner ships any of their agents to a workspace from Datalayer (Settings → Slack, or the agent's Deploy tab → Slack), with a scope:
+
+- **Any channel**: the agent answers wherever @Datalayer is invited and mentioned. At most one agent of a workspace answers in any channel: one Slack bot user cannot be told apart by mention, and one field (`anywhere` at ai-agents) cannot hold two.
+- **One channel**: a channel rule binds the channel's id to the agent. In that channel it alone answers, the any-channel agent included.
+- Neither: the agent answers in direct messages only, where a person picks among the workspace's agents (the default first).
+
+A channel can also be turned off (`deny`): nobody answers there. In a channel, the thread's own application, a choice or a next session's application other than the one shipped there is refused privately, and a channel no agent was shipped to says its own channel id, so its owner can ship one there; *Use another application* is offered in direct messages only. The worker keeps Datalayer's rules per workspace (`GET …/hosts/self`, read again before each prompt) as three records read by key (`channel_bindings`, `app_anywhere`, `app_default`): no lookup scans. ai-agents checks the same rule at every host credential exchange (`place_allows`): nothing in this service authorizes alone. A session's channel (below) is its owner's own binding of a channel and holds without a channel rule.
 
 ### A session's channel
 
