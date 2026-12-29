@@ -416,8 +416,12 @@ export class SolrSlackStore implements SlackStore {
 
   async setDefaultApplication(
     key: SlackInstallationKey,
-    applicationId: string,
+    applicationId: string | undefined,
   ): Promise<void> {
+    if (!applicationId) {
+      await this.records.remove(KINDS.defaultApplication, installationKey(key));
+      return;
+    }
     await this.records.put(
       KINDS.defaultApplication,
       installationKey(key),

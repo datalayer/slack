@@ -109,9 +109,10 @@ export interface SlackStore extends QuotaStore {
   ): Promise<boolean>;
   putThread(binding: ThreadBinding): Promise<void>;
   putUserLink(link: SlackUserLink): Promise<void>;
+  /** Keep the default application Datalayer answered; none: forgotten (a direct message then has no agent). */
   setDefaultApplication(
     key: SlackInstallationKey,
-    applicationId: string,
+    applicationId: string | undefined,
   ): Promise<void>;
   /** Keep the any-channel application Datalayer answered; none: forgotten. */
   setAnywhereApplication(
@@ -427,9 +428,10 @@ export class MemorySlackStore implements SlackStore {
 
   async setDefaultApplication(
     key: SlackInstallationKey,
-    applicationId: string,
+    applicationId: string | undefined,
   ): Promise<void> {
-    this.#applications.set(installationKey(key), applicationId);
+    if (applicationId) this.#applications.set(installationKey(key), applicationId);
+    else this.#applications.delete(installationKey(key));
   }
 
   async setAnywhereApplication(

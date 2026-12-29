@@ -569,6 +569,33 @@ describe("What the installation allows, read from Datalayer (S-104, S-105, S-403
     ).resolves.toMatchObject({ applicationId: "dep-2", state: "allow" });
   });
 
+  it("forgets a default Datalayer no longer has", async () => {
+    const store = new MemorySlackStore();
+    await store.putInstallation({
+      ...active,
+      datalayerHostKey: KEY,
+      datalayerHostUid: "inst-1",
+    });
+    await store.setDefaultApplication(active, "dep-old");
+    const { fetchImplementation } = wire({
+      [route("self")]: () =>
+        Response.json({
+          success: true,
+          host: {
+            uid: "inst-1",
+            state: "active",
+            default_deployment: "",
+            deployments: [
+              { uid: "dep-1", agentspec_name: "Launch Review", always_on: true },
+            ],
+            paused: false,
+          },
+        }),
+    });
+    await hostsOver(store, fetchImplementation).refreshAllowances(active);
+    await expect(store.getDefaultApplication(active)).resolves.toBeUndefined();
+  });
+
   it("offers nothing while its owner paused it", async () => {
     const store = new MemorySlackStore();
     await store.putInstallation({

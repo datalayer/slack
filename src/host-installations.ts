@@ -259,8 +259,8 @@ export class HostInstallations implements AccountLinks {
         updatedAt: now,
       })),
     );
-    if (self.defaultDeployment)
-      await this.store.setDefaultApplication(key, self.defaultDeployment);
+    // Replaced wholesale too: a default Datalayer no longer has is forgotten here.
+    await this.store.setDefaultApplication(key, self.defaultDeployment);
     await this.store.setAnywhereApplication(key, self.anywhere || undefined);
     await this.store.putChannelBindings(
       key,

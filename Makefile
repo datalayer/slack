@@ -47,7 +47,9 @@
 #        channel's own page.
 # 0.1.16: any agent shipped to one channel or to any channel (agent-runtimes 1.14.20's portable hosts:
 #        resolveApplication, the any-channel deployment, not-shipped-here).
-VERSION ?= 0.1.16
+# 0.1.17: a default agent Datalayer no longer has is forgotten at the next refresh: a direct message then
+#        says no agent answers here, rather than running the old default.
+VERSION ?= 0.1.17
 REGISTRY ?= $(DATALAYER_DOCKER_REGISTRY)
 EXPORT := $(HOME)/.cache/slack-export-$(shell git rev-parse --short HEAD)
 
