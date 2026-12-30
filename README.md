@@ -303,6 +303,19 @@ To change an app later, edit the template, render, and run the same `make slack-
 
 Follow [Datalayer workspace setup](#datalayer-workspace-setup-socket-mode), steps 2 and 3, with the environment's manifest: **Create New App → From an app manifest**, pick the workspace, paste the YAML, create. Then copy **Basic Information → App Credentials** (App ID, Client ID, Client Secret, Signing Secret) into the rc or `.env` yourself, and do step 5 of path A. The script's later updates take over the app once its id is in the rc as `DATALAYER_SLACK_<ENV>_APP_ID`.
 
+### C. An app a person brings, for one agent (`agent channels slack app create`)
+
+The apps above are Datalayer's own, one per environment. An app a person brings for one agent (`src/custom-apps.ts`, connected with `agent channels slack install AGENT --own-app A…`) is made by the agent CLI, not by `make slack-app`:
+
+```bash
+read -rs SLACK_CONFIG_TOKEN && export SLACK_CONFIG_TOKEN   # a configuration token, as in path A, step 1
+agent channels slack app create --name "Datalayer Exercise"
+```
+
+It checks its manifest (`apps.manifest.validate`), creates the app (`apps.manifest.create`), then sets the events and the Request URL (`apps.manifest.update`), which holds the app's id: `/slack/apps/<app id>/events`. The app's secrets go to `~/.datalayer/slack/<app id>.json` (mode 600), where `install --own-app` reads the signing secret; nothing secret is printed. It then prints what stays with a person: install the app to the workspace, read its bot token, ship an agent through it, verify the Request URL on the app's **App Manifest** page (Slack verifies a URL a manifest set only when asked, and this service answers the challenge once the app is connected), invite it to a channel. Without a token it prints every step and creates nothing; `--manual` prints the manifest and the console steps.
+
+Its manifest lives in the CLI (`agent_runtimes/commands/channels.py`, `own_app_manifest`): no redirect URL, no token rotation, and the bot scopes and events of this service (`BOT_SCOPES` in `src/bolt.ts`, `CUSTOM_BOT_EVENTS` in `src/custom-apps.ts`). Change them in both places: the install refuses a token that lacks a scope, and answers the events to subscribe to. It asks `features.agent_view`, where the manifests here ask `features.assistant_view`: Slack takes `agent_view` alone from an app created now, and keeps `assistant_view` for older apps until February 2027 ([Migrating to the Agent messaging experience](https://docs.slack.dev/ai/migrating-to-agent-messaging)).
+
 ## Datalayer workspace setup: Socket Mode
 
 Follow these steps in order. They create a development-only Slack app and keep all work in memory.
