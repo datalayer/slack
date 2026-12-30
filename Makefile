@@ -49,7 +49,9 @@
 #        resolveApplication, the any-channel deployment, not-shipped-here).
 # 0.1.17: a default agent Datalayer no longer has is forgotten at the next refresh: a direct message then
 #        says no agent answers here, rather than running the old default.
-VERSION ?= 0.1.17
+# 0.1.18: a person refused in a channel sees why (a private message in the channel when the mention opens
+#        its thread, with the Connect button); posts as the agent; "agent" in the Home and the selector.
+VERSION ?= 0.1.18
 REGISTRY ?= $(DATALAYER_DOCKER_REGISTRY)
 EXPORT := $(HOME)/.cache/slack-export-$(shell git rev-parse --short HEAD)
 
