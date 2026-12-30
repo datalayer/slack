@@ -23,6 +23,7 @@ import type { HostInstallations } from "./host-installations.js";
 import { escapeSlack } from "./presentation.js";
 import type { SelectorValue } from "./routing.js";
 import type { SlackAgentService, StopValue } from "./service.js";
+import { SELF } from "./slack-port.js";
 
 /** What the queue carries: each kind of durable work. */
 export type SlackJob =
@@ -42,8 +43,7 @@ export type SlackJob =
 export const SUGGESTED_PROMPTS = 4;
 
 /** What App Home says to a guest or a person of another organization (S-209). */
-export const NOT_A_MEMBER_HOME =
-  "@Datalayer answers only full members of this workspace. Guests and people of another organization cannot use it yet.";
+export const NOT_A_MEMBER_HOME = `${SELF} answers only full members of this workspace. Guests and people of another organization cannot use it yet.`;
 
 export const SEND_EDITED_ACTION = "datalayer_send_edited";
 
@@ -230,7 +230,7 @@ export class SlackWorker {
           type: "section",
           text: {
             type: "mrkdwn",
-            text: "You edited a message @Datalayer already received. Datalayer keeps what was sent; your edit was not sent.",
+            text: `You edited a message ${SELF} already received. Datalayer keeps what was sent; your edit was not sent.`,
           },
         },
         {
@@ -348,7 +348,7 @@ export class SlackWorker {
         (one) => one.applicationId === applicationId,
       )?.name ?? applicationId;
     await this.service.slack.postThread(thread, {
-      text: `The next @Datalayer message in this thread opens a new session with ${escapeSlack(name)}. The earlier session stays in Datalayer.`,
+      text: `The next ${SELF} message in this thread opens a new session with ${escapeSlack(name)}. The earlier session stays in Datalayer.`,
     });
     return true;
   }

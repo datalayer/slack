@@ -4,8 +4,8 @@
 
 ## Context
 
-@Datalayer receives Slack Events API deliveries, interactive actions and OAuth
-callbacks. Slack expects an acknowledgement within three seconds and retries
+The service receives Slack Events API deliveries and interactive actions, for
+every app a person brought for an agent. Slack expects an acknowledgement within three seconds and retries
 deliveries that are not acknowledged. An answer comes from a Datalayer session
 that can run for minutes and needs approvals. The service has to:
 
@@ -16,16 +16,18 @@ that can run for minutes and needs approvals. The service has to:
 ## Decision
 
 1. **TypeScript on Node.js ≥ 20 with `@slack/bolt`.** Bolt is the official
-   Slack framework. It handles signature verification (raw body,
-   constant-time comparison, a five-minute window), OAuth v2, the installation
-   store and the Web API client. The business rules live outside the Bolt
+   Slack framework. It gives the signature verification (raw body,
+   constant-time comparison, a five-minute window), used at each app's own
+   route with that app's signing secret, the listeners and the Web API client. The business rules live outside the Bolt
    listeners (`src/service.ts`, `src/deliveries.ts`, `src/routing.ts`), so
    tests drive them with fixtures.
-2. **Signed HTTPS in production, Socket Mode for development only.**
-   `DATALAYER_SLACK_TRANSPORT=http` is the production receiver.
-   `npm run dev:socket` serves a developer's sandbox without a tunnel. Config
-   validation refuses production without OAuth, a signing secret and the
-   Postgres store.
+2. **Signed HTTPS only, each app at its own route.** No app is shared: every
+   app is brought by a person (`agent channels slack app create`, then
+   `agent channels slack install <deployment-uid> --own-app <app id>`), its
+   events posted to `/slack/apps/<app id>/events` and verified with its own
+   signing secret. There is no Socket Mode and no OAuth distribution. Config
+   validation refuses production without a public origin and the durable
+   store.
 3. **Persist, then acknowledge, then work.** A listener normalizes the event
    and enqueues it, and Bolt acknowledges it. A worker claims the event id once
    (`slack_event_claims`) and does the work. The production queue is Postgres

@@ -4,7 +4,6 @@ import {
   DeliveryPoller,
   DeliveryRenewal,
   deliveryRoute,
-  DevelopmentCredentials,
   healthServer,
   HostKeyCredentials,
   HostStarters,
@@ -17,14 +16,8 @@ import {
 } from "@datalayer/agent-runtimes/lib/portable/hosts";
 
 import { slackShape } from "./agent-client.js";
-import { BotTokens, slackTokenRefresh } from "./bot-tokens.js";
-import {
-  BoltSlackPort,
-  createBoltApp,
-  oauthConfigured,
-  registerSlackListeners,
-  seedDevelopmentInstallation,
-} from "./bolt.js";
+import { BotTokens } from "./bot-tokens.js";
+import { BoltSlackPort, registerSlackListeners } from "./bolt.js";
 import { deliveryUrlOf, readConfig } from "./config.js";
 import {
   createCustomAppsBolt,
@@ -35,7 +28,6 @@ import { DeliveryHandler, deliverySinkOf } from "./deliveries.js";
 import { healthRoutes } from "./health.js";
 import { LOG_SALT } from "./observability.js";
 import { HostInstallations } from "./host-installations.js";
-import { SignedStateStore } from "./oauth-state.js";
 import {
   INBOUND_PURGE_MS,
   type SlackInstallationKey,
@@ -58,9 +50,8 @@ async function main(): Promise<void> {
     });
   });
   const { hosts, queue, store } = resources;
-  await seedDevelopmentInstallation(config, store, client);
 
-  // Each workspace's own key, kept when it was bound (in development, from the environment).
+  // Each installation's own key, kept when it was bound.
   const hostKeyFor: HostKeyLookup<ThreadKey> = async (request) =>
     hosts.hostKeyOf(request.provenance);
   const keyed = new HostKeyCredentials(
@@ -68,15 +59,7 @@ async function main(): Promise<void> {
     hostKeyFor,
     slackShape,
   );
-  const credentials = new InstallationCredentials(
-    keyed,
-    config.NODE_ENV === "development" && config.DATALAYER_DEV_HOST_TOKEN
-      ? new DevelopmentCredentials(
-          config.DATALAYER_API_URL,
-          config.DATALAYER_DEV_HOST_TOKEN,
-        )
-      : undefined,
-  );
+  const credentials = new InstallationCredentials(keyed);
   const agents = new HttpAgentClient(
     config.DATALAYER_API_URL,
     credentials,
@@ -92,9 +75,6 @@ async function main(): Promise<void> {
       `delivery:${job.hostUid}:${job.delivery.delivery}`,
     );
   };
-  // The Bolt app custom apps' requests are handed to (custom-apps.ts): the
-  // same listeners as Datalayer's app's, authorized per app from the store.
-  const customApps = createCustomAppsBolt(config, store);
   // An agent's own posts: asked by Datalayer beside the delivery route,
   // posted through the service's port and limiter (made below, with the app).
   const started: { posts?: ChannelPosts } = {};
@@ -103,60 +83,38 @@ async function main(): Promise<void> {
     return started.posts;
   };
   const publicUrl =
-    config.DATALAYER_SLACK_PUBLIC_URL ??
-    (config.DATALAYER_SLACK_REDIRECT_URI
-      ? new URL(config.DATALAYER_SLACK_REDIRECT_URI).origin
-      : `http://localhost:${config.PORT}`);
-  const app = createBoltApp(config, {
-    customRoutes: [
-      ...healthRoutes({
-        solr: resources.ready,
-        queue: () => queue.ready(),
+    config.DATALAYER_SLACK_PUBLIC_URL ?? `http://localhost:${config.PORT}`;
+  // The one Bolt app: every app's requests are verified at its own route
+  // (custom-apps.ts) and handed to it, authorized per app from the store.
+  const app = createCustomAppsBolt(config, store, (bolt) => [
+    ...healthRoutes({
+      solr: resources.ready,
+      queue: () => queue.ready(),
+    }),
+    ...customAppRoutes({
+      auth: slackAuthPort({
+        auth: { test: (options) => bolt().client.auth.test(options) },
+        bots: { info: (options) => bolt().client.bots.info(options) },
       }),
-      ...customAppRoutes({
-        auth: slackAuthPort(customApps.client),
-        bolt: customApps,
-        hosts,
-        logger: new Logger(undefined, undefined, LOG_SALT),
-        publicUrl,
-        store,
-        webUrl: config.DATALAYER_WEB_URL,
-      }),
-      {
-        handler: (request, response) =>
-          void deliveryRoute(deliverySinkOf(store), enqueueDelivery)(
-            request,
-            response,
-          ),
-        method: ["POST"],
-        path: DELIVERY_ROUTE,
-      },
-      ...postRoutes(posts),
-    ],
-    installationStore: resources.installationStore,
-    stateStore:
-      oauthConfigured(config) && config.DATALAYER_SLACK_STATE_SECRET
-        ? new SignedStateStore(config.DATALAYER_SLACK_STATE_SECRET, (nonce) =>
-            store.claimEvent(nonce),
-          )
-        : undefined,
-  });
-  // Rotating bot tokens (staging and production manifests) are refreshed
-  // before a worker post, even when no inbound event refreshed them (S-102).
-  const installationStore = resources.installationStore;
-  const tokens = new BotTokens(store, {
-    refresh:
-      config.DATALAYER_SLACK_CLIENT_ID && config.DATALAYER_SLACK_CLIENT_SECRET
-        ? slackTokenRefresh(
-            app.client,
-            config.DATALAYER_SLACK_CLIENT_ID,
-            config.DATALAYER_SLACK_CLIENT_SECRET,
-          )
-        : undefined,
-    rotated: installationStore
-      ? (key, installation) => installationStore.rotateBot(key, installation)
-      : undefined,
-  });
+      bolt: { processEvent: (event) => bolt().processEvent(event) },
+      hosts,
+      logger: new Logger(undefined, undefined, LOG_SALT),
+      publicUrl,
+      store,
+      webUrl: config.DATALAYER_WEB_URL,
+    }),
+    {
+      handler: (request, response) =>
+        void deliveryRoute(deliverySinkOf(store), enqueueDelivery)(
+          request,
+          response,
+        ),
+      method: ["POST"],
+      path: DELIVERY_ROUTE,
+    },
+    ...postRoutes(posts),
+  ]);
+  const tokens = new BotTokens(store);
   const slack = new BoltSlackPort(app.client, store, {
     streaming: config.DATALAYER_SLACK_STREAMING,
     tokens,
@@ -217,14 +175,9 @@ async function main(): Promise<void> {
     hosts,
     tokens,
   };
-  registerSlackListeners(app, config, service, queue, {
+  registerSlackListeners(app, service, queue, {
     ...listenerParts,
     consume: role !== "ingress",
-  });
-  // The same listeners for every custom app; the one queue is consumed once.
-  registerSlackListeners(customApps, config, service, queue, {
-    ...listenerParts,
-    consume: false,
   });
   const poller = new DeliveryPoller(
     deliverySinkOf(store),
@@ -252,9 +205,7 @@ async function main(): Promise<void> {
     poller.start(config.DATALAYER_DELIVERY_POLL_SECONDS);
     renewal.start();
   }
-  app.logger.info(
-    `@Datalayer Slack (${role}) is listening on ${config.PORT} (${config.DATALAYER_SLACK_TRANSPORT}).`,
-  );
+  app.logger.info(`Datalayer Slack (${role}) is listening on ${config.PORT}.`);
 
   // Inbound events' idempotency records are forgotten once expired (S-004).
   const purge = setInterval(() => {

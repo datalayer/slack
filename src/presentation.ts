@@ -6,7 +6,7 @@ import {
 } from "@datalayer/agent-runtimes/lib/portable/hosts";
 import type { KnownBlock } from "@slack/types";
 
-import type { SlackMessage } from "./slack-port.js";
+import { SELF, type SlackMessage } from "./slack-port.js";
 
 /** Slack's limits on one message (Block Kit reference). */
 export const SLACK_LIMITS = {
@@ -509,7 +509,7 @@ function askBlocks(
             type: "mrkdwn",
             text: direct
               ? "Reply in this thread to answer."
-              : "Answer in this thread by mentioning @Datalayer with your answer.",
+              : `Answer in this thread by mentioning ${SELF} with your answer.`,
           },
         ],
       },

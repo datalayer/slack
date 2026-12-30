@@ -52,7 +52,7 @@ export interface AccountLinks {
   refreshAllowances?(key: SlackInstallationKey): Promise<void>;
 }
 
-/** The links the store keeps: the development seed, and tests. */
+/** The links the store keeps: an installation without a host key, and tests. */
 export class StoreLinks implements AccountLinks {
   constructor(readonly store: SlackStore) {}
 
@@ -103,9 +103,8 @@ export class HostInstallations implements AccountLinks {
   ) {}
 
   /**
-   * Bind the workspace with the Deploy card's code, saying which app this is —
-   * Datalayer's own (`datalayer`) or the person's (`custom`, with its app
-   * id): its key, answered once. Datalayer refuses another app than the one
+   * Bind the workspace with the install's code, saying which app this is
+   * (the person's: `custom`, with its app id): its key, answered once. Datalayer refuses another app than the one
    * the installation was registered for.
    */
   async bind(

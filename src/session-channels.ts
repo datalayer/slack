@@ -7,6 +7,7 @@ import {
 
 import { slackShape } from "./agent-client.js";
 import type { SlackInstallationKey, ThreadKey } from "./domain.js";
+import { SELF } from "./slack-port.js";
 
 /**
  * A session's channel: a session of an installed agent declared this Slack
@@ -42,7 +43,7 @@ export type LinkedChannel = Readonly<{
 export function linkNotice(linked: { agent: string; by: string }): string {
   const agent = linked.agent ? ` of ${linked.agent}` : "";
   const by = linked.by ? ` Linked by ${linked.by}.` : "";
-  return `This channel is linked to a Datalayer session${agent}: mentions of @Datalayer here are part of it.${by}`;
+  return `This channel is linked to a Datalayer session${agent}: mentions of ${SELF} here are part of it.${by}`;
 }
 
 /** Whether a Slack channel is a session's, and the credential to post in it. */

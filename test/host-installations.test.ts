@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import type { Installation } from "@slack/bolt";
 import { describe, expect, it, vi } from "vitest";
 
 import { uninstallSlackWorkspace } from "../src/bolt.js";
@@ -11,7 +10,6 @@ import {
 } from "@datalayer/agent-runtimes/lib/portable/hosts";
 import type { SlackInstallation, SlackInstallationKey } from "../src/domain.js";
 import { HostInstallations } from "../src/host-installations.js";
-import { SolrInstallationStore } from "../src/oauth-store.js";
 import type { SolrRecords } from "../src/solr/records.js";
 import { SolrSlackStore } from "../src/solr-store.js";
 import { MemorySlackStore } from "../src/store.js";
@@ -101,23 +99,6 @@ const webhook = () =>
     signing_secret: SECRET,
   });
 
-const installation: Installation<"v2", false> = {
-  appId: "A1",
-  authVersion: "v2",
-  bot: {
-    id: "B1",
-    scopes: ["app_mentions:read", "chat:write", "im:history"],
-    token: "xoxb-test-value",
-    userId: "UB1",
-  },
-  enterprise: undefined,
-  isEnterpriseInstall: false,
-  metadata: JSON.stringify({ datalayer_bind: CODE }),
-  team: { id: "T1", name: "Acme" },
-  tokenType: "bot",
-  user: { id: "U1", scopes: undefined, token: undefined },
-};
-
 const active: SlackInstallation = {
   appId: "A1",
   botToken: "xoxb",
@@ -145,29 +126,27 @@ function hostsOver(
 }
 
 describe("Bind at install", () => {
-  it("binds the workspace with the Deploy card's code, keeps its key and registers its deliveries", async () => {
+  it("binds the workspace with the install's code, keeps its key and registers its deliveries", async () => {
     const store = new MemorySlackStore();
     const { calls, fetchImplementation } = wire({
       [route("bind")]: bound,
       [route("webhook")]: webhook,
     });
-    const oauth = new SolrInstallationStore(
-      "A1",
-      new MapRecords(),
-      new SecretCipher(randomBytes(32).toString("base64"), 1),
-      store,
-      hostsOver(store, fetchImplementation),
-    );
+    const hosts = hostsOver(store, fetchImplementation);
 
-    await oauth.storeInstallation(installation);
+    const host = await hosts.bind(active, CODE, "Acme", {
+      customAppId: "A1",
+      provider: "custom",
+    });
+    await hosts.keep(active, host);
 
     const [bind, hook] = calls;
     expect(bind?.body).toEqual({
       code: CODE,
-      custom_app_id: "",
+      custom_app_id: "A1",
       external_id: "A1:-:T1",
       name: "Acme",
-      provider: "datalayer",
+      provider: "custom",
     });
     expect(Object.keys(bind!.body!).sort()).toEqual(
       Object.keys(contracts.bind.request).sort(),
@@ -199,26 +178,22 @@ describe("Bind at install", () => {
 
   it("stores nothing when Datalayer refuses the code", async () => {
     const store = new MemorySlackStore();
-    const records = new MapRecords();
     const { fetchImplementation } = wire({
       [route("bind")]: () =>
         Response.json({ detail: "This code binds nothing" }, { status: 404 }),
     });
-    const oauth = new SolrInstallationStore(
-      "A1",
-      records,
-      new SecretCipher(randomBytes(32).toString("base64"), 1),
-      store,
-      hostsOver(store, fetchImplementation),
-    );
-    await expect(oauth.storeInstallation(installation)).rejects.toThrow(/404/);
-    expect(records.kept.size).toBe(0);
+    await expect(
+      hostsOver(store, fetchImplementation).bind(active, CODE, "Acme", {
+        customAppId: "A1",
+        provider: "custom",
+      }),
+    ).rejects.toThrow(/404/);
     await expect(
       store.getInstallation({ appId: "A1", teamId: "T1" }),
     ).resolves.toBeUndefined();
   });
 
-  it("keeps the key a workspace had when Slack reinstalls it without a code", async () => {
+  it("keeps the key a workspace had when it is kept again without a code", async () => {
     const store = new MemorySlackStore();
     await store.putInstallation({
       ...active,
@@ -526,15 +501,13 @@ describe("What the installation allows, read from Datalayer (S-104, S-105, S-403
     expect(calls[0]?.headers[contracts.headers.host_key!]).toBe(KEY);
     const allowed = await store.getAllowances(active);
     expect(
-      allowed.map(
-        ({ applicationId, enabled, isDefault, name, scope }) => ({
-          applicationId,
-          enabled,
-          isDefault,
-          name,
-          scope,
-        }),
-      ),
+      allowed.map(({ applicationId, enabled, isDefault, name, scope }) => ({
+        applicationId,
+        enabled,
+        isDefault,
+        name,
+        scope,
+      })),
     ).toEqual([
       {
         applicationId: "dep-1",
@@ -586,7 +559,11 @@ describe("What the installation allows, read from Datalayer (S-104, S-105, S-403
             state: "active",
             default_deployment: "",
             deployments: [
-              { uid: "dep-1", agentspec_name: "Launch Review", always_on: true },
+              {
+                uid: "dep-1",
+                agentspec_name: "Launch Review",
+                always_on: true,
+              },
             ],
             paused: false,
           },
@@ -732,9 +709,7 @@ describe("Datalayer's channel rules hold at the next mention (S-403)", () => {
     expect(slack.of("private").at(-1)?.message?.text).toContain(
       "No agent was shipped to this channel yet",
     );
-    await expect(store.getAnywhereApplication(active)).resolves.toBe(
-      undefined,
-    );
+    await expect(store.getAnywhereApplication(active)).resolves.toBe(undefined);
     expect(calls.filter((call) => call.key === route("self"))).toHaveLength(4);
   });
 });

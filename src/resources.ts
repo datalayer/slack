@@ -7,7 +7,6 @@ import {
 import type { SlackJob } from "./bolt.js";
 import type { Config } from "./config.js";
 import type { HostInstallations } from "./host-installations.js";
-import { SolrInstallationStore } from "./oauth-store.js";
 import { SolrClient } from "./solr/client.js";
 import { SolrWorkQueue } from "./solr/queue.js";
 import { SolrRecords } from "./solr/records.js";
@@ -19,7 +18,6 @@ export type RuntimeResources = Readonly<{
   /** Whether the store answers now: what readiness reports. */
   ready(): Promise<boolean>;
   hosts: HostInstallations;
-  installationStore?: SolrInstallationStore;
   queue: WorkQueue<SlackJob>;
   store: SlackStore;
 }>;
@@ -86,18 +84,10 @@ export async function createRuntimeResources(
   await records.init();
   const queue = new SolrWorkQueue<SlackJob>(records);
   const store = new SolrSlackStore(records, cipher);
-  const hosts = hostsOf(store);
   return {
     close: async () => queue.stop(),
-    hosts,
+    hosts: hostsOf(store),
     ready: async () => records.client.ready(),
-    installationStore: new SolrInstallationStore(
-      required(config.DATALAYER_SLACK_APP_ID, "DATALAYER_SLACK_APP_ID"),
-      records,
-      cipher,
-      store,
-      hosts,
-    ),
     queue,
     store,
   };

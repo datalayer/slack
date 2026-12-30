@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["lib/**", "coverage/**", "node_modules/**", "manifests/*.yaml"],
+    ignores: ["lib/**", "coverage/**", "node_modules/**"],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,

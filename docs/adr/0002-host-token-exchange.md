@@ -19,8 +19,8 @@ principal. The adapter has to:
 
 1. **An installation is a Datalayer host.** The owner sets it up at ai-agents
    (`POST /agents/hosts`, the Deploy → Slack card) with an allowlist of deployments
-   and a default. The Bolt app binds it at the end of OAuth with a one-use code
-   carried in the signed OAuth `state`. It receives a host key once
+   and a default. The service binds it when the owner hands over their app
+   (`POST /slack/apps/install`), with a one-use code. It receives a host key once
    (`dlhk_…`), keeps it encrypted, and ai-agents keeps it hashed.
 2. **Each Slack user links their own identity.** App Home requests a one-use
    link code. The person signs in at the landing's `/hosts/link`, reads the
@@ -56,6 +56,4 @@ principal. The adapter has to:
 
 - Every turn costs one exchange round trip. It is not cached across turns, so
   revocation stays immediate.
-- A workspace bound before the Deploy card existed (development) uses
-  `DATALAYER_HOST_KEY`, which configuration refuses outside development.
 - Other hosts (VS Code, desktop, an embed's server) use the same routes.

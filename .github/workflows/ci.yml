@@ -34,8 +34,6 @@ jobs:
         run: npm run check:imports
       - name: The installed graph of the bundle's externals
         run: npm run check:installed
-      - name: Manifest drift
-        run: npm run manifest:check
       # The Solr store's cases run where a SolrCloud with the platform's
       # configset is reachable (DATALAYER_SOLR_TEST_URL): not here.
       - name: Tests (memory store)
@@ -77,10 +75,7 @@ jobs:
         run: |
           test "$(docker run --rm --entrypoint id datalayer-slack:ci -u)" != "0"
           docker run -d --name slack -p 3000:3000 \
-            -e NODE_ENV=test -e DATALAYER_SLACK_TRANSPORT=http -e DATALAYER_DELIVERY_POLL_SECONDS=0 \
-            -e DATALAYER_SLACK_SIGNING_SECRET=ci-only-signing-secret -e DATALAYER_SLACK_CLIENT_ID=1.2 -e DATALAYER_SLACK_CLIENT_SECRET=ci-only \
-            -e DATALAYER_SLACK_STATE_SECRET=ci-only-state-secret-0123456789abcdef \
-            -e DATALAYER_SLACK_REDIRECT_URI=https://slack.example/slack/oauth/callback \
+            -e NODE_ENV=test -e DATALAYER_DELIVERY_POLL_SECONDS=0 \
             datalayer-slack:ci
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:3000/healthz; then curl -fsS http://127.0.0.1:3000/readyz; exit $?; fi

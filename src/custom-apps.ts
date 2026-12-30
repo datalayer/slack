@@ -1,5 +1,6 @@
 import {
   App,
+  AuthorizationError,
   LogLevel,
   verifySlackRequest,
   type Authorize,
@@ -8,6 +9,7 @@ import {
 } from "@slack/bolt";
 import {
   HostRefusedError,
+  timestampWithinWindow,
   type Logger,
 } from "@datalayer/agent-runtimes/lib/portable/hosts";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -20,40 +22,36 @@ import type { HostInstallations } from "./host-installations.js";
 import type { SlackStore } from "./store.js";
 
 /**
- * A Slack app the person brings (decided 28 October 2026). Datalayer's own
- * app (`bolt.ts`) is installed from a person's Settings, for their
- * workspace, through Slack's OAuth; an application's Deploy tab instead lets
- * its owner bring their own Slack app, created on Slack's console for their
- * workspace alone: they install it to the workspace there (*Install to
- * Workspace* gives its bot token: no OAuth through their app, which would
- * need their client id and secret and a redirect URL registered in their
- * app for no gain), then paste its app id, signing secret and bot token on
- * the card. The card has made the pending installation at Datalayer
- * (`POST /agents/hosts`, provider `custom`) and posts `{bind_code, app_id,
- * signing_secret, bot_token}` to `POST /slack/apps/install` (only the
- * card's origin may post: CORS). The service checks the token with
- * `auth.test` (the workspace, the bot user, the token's scopes) and
- * `bots.info` (the token is the app's whose id was typed), binds the
- * installation at Datalayer (`app:-:team`, as Datalayer's own app binds),
- * registers where deliveries are pushed, keeps the installation beside the
- * others (`slack_installations`: its bot token encrypted, its key, its
- * allowances) and what only a custom app has (`slack_custom_apps`: its
- * signing secret encrypted, its bot id). It answers the Request URL the
- * person then puts in the app's Event Subscriptions and Interactivity:
- * `/slack/apps/<app_id>/events`.
+ * Every Slack app this service answers as is one a person brings for an
+ * agent: their own app, created for their workspace (`agent channels slack
+ * app create`) and installed there (*Install to Workspace* gives its bot
+ * token), then handed over with its app id, signing secret and bot token
+ * (`agent channels slack install`, or the agent's Deploy tab). The pending
+ * installation is made at Datalayer first (`POST /agents/hosts`, provider
+ * `custom`), and `{bind_code, app_id, signing_secret, bot_token}` is posted
+ * to `POST /slack/apps/install` (from a browser, only Datalayer's own origin
+ * may post: CORS). The service checks the token with `auth.test` (the
+ * workspace, the bot user, the token's scopes) and `bots.info` (the token
+ * is the app's whose id was given), binds the installation at Datalayer
+ * (`app:-:team`), registers where deliveries are pushed, and keeps the
+ * installation (its bot token encrypted, its host key, its allowances) and
+ * the app (its signing secret encrypted, its bot id), each under the app's
+ * own id. It answers the Request URL the app's Event Subscriptions and
+ * Interactivity take: `/slack/apps/<app_id>/events`.
  *
  * At that route each request is verified with that app's own signing
  * secret (Bolt's `verifySlackRequest`: the signature and the five-minute
  * window), Slack's `url_verification` is answered once the app is known,
- * and every other request is handed to a second Bolt app made for custom
- * apps ({@link createCustomAppsBolt}): its `authorize` reads the app id
- * from the body (`api_app_id`) and the bot token from the installation, so
- * the one set of listeners (`registerSlackListeners`) serves Datalayer's
- * app and every custom app alike — events are keyed by `api_app_id` and
- * `team_id`, and the worker posts with each installation's own token
- * (`BotTokens`). Uninstalling the app in Slack (`app_uninstalled`,
- * `tokens_revoked`) reaches the same route and ends the installation as
- * for Datalayer's app; the custom app's row goes with it.
+ * and every other request is handed to the service's one Bolt app
+ * ({@link createCustomAppsBolt}): its `authorize` reads the app id from the
+ * body (`api_app_id`) and the bot token from the installation, so the one
+ * set of listeners (`registerSlackListeners`) serves every app — events
+ * are keyed by `api_app_id` and `team_id`, and the worker posts with each
+ * installation's own token (`BotTokens`). Uninstalling the app in Slack
+ * (`app_uninstalled`, `tokens_revoked`) reaches the same route and ends the
+ * installation; the app's record goes with it. No app is shared: the
+ * service holds no app of its own, and serves no route but these, the
+ * deliveries' and its health.
  */
 
 /** Where the Deploy card posts a custom app's credentials. */
@@ -289,22 +287,27 @@ export async function rawBodyOf(
 }
 
 /**
- * The Bolt app every custom app's requests are handed to: no receiver of
- * its own is started (the route below verifies and hands over), and its
- * `authorize` reads which app the request is for from the body
- * (`api_app_id`) and the installation of that app in that workspace — the
- * bot token the person pasted, the bot user and bot ids — so the listeners
- * registered on it (`registerSlackListeners`, the same as Datalayer's
- * app's) act as that app.
+ * The service's one Bolt app, which every app's requests are handed to. Its
+ * receiver serves `routes` only (no endpoint of Bolt's own: each request is
+ * verified at its app's route, which hands it over), and its `authorize`
+ * reads which app the request is for from the body (`api_app_id`) and the
+ * installation of that app in that workspace — the bot token its owner
+ * handed over, the bot user and bot ids — so the listeners registered on
+ * it (`registerSlackListeners`) act as that app. `routes` is given the app
+ * it is served by, for the routes that hand requests to it.
  */
-export function createCustomAppsBolt(config: Config, store: SlackStore): App {
+export function createCustomAppsBolt(
+  config: Pick<Config, "NODE_ENV">,
+  store: SlackStore,
+  routes: (bolt: () => App) => CustomRoute[] = () => [],
+): App {
   const authorize = async (
     source: { teamId?: string; enterpriseId?: string },
     body?: Record<string, unknown>,
   ): Promise<AuthorizeResult> => {
     const appId = typeof body?.api_app_id === "string" ? body.api_app_id : "";
     if (!appId || !source.teamId)
-      throw new Error("The request names no app or no workspace.");
+      throw new NotInstalledError("The request names no app or no workspace.");
     const key: SlackInstallationKey = {
       appId,
       enterpriseId: source.enterpriseId,
@@ -315,7 +318,7 @@ export function createCustomAppsBolt(config: Config, store: SlackStore): App {
       store.getCustomApp(appId),
     ]);
     if (!installation || installation.status !== "active" || !app)
-      throw new Error(
+      throw new NotInstalledError(
         "No custom Slack app of that id is installed in that workspace.",
       );
     return {
@@ -326,16 +329,27 @@ export function createCustomAppsBolt(config: Config, store: SlackStore): App {
       teamId: key.teamId,
     };
   };
-  return new App({
+  const bolt: App = new App({
     authorize: authorize as unknown as Authorize<boolean>,
+    // A 429 is rejected to the caller, whose limiter waits Slack's
+    // Retry-After (rate-limit.ts), rather than absorbed by the client
+    // pausing its whole queue.
     clientOptions: { rejectRateLimitedCalls: true },
+    customRoutes: routes(() => bolt),
+    endpoints: [],
     logLevel:
       config.NODE_ENV === "development" ? LogLevel.DEBUG : LogLevel.INFO,
+    // An event is acknowledged once its listener persisted it; listeners
+    // never call Slack or Datalayer.
     processBeforeResponse: true,
     // Never used: the route verifies each request with its own app's secret.
     signingSecret: "custom-apps-are-verified-per-app",
   });
+  return bolt;
 }
+
+/** What `authorize` refuses a request with: its app is not installed in that workspace. */
+export class NotInstalledError extends Error {}
 
 /** The body Slack posted: JSON, or a form whose `payload` is JSON (interactions). */
 export function slackBodyOf(
@@ -469,7 +483,17 @@ export function customAppRoutes(
       request.resume();
       return send(413, { error: CUSTOM_WORDS.invalid });
     }
+    const now = (dependencies.now ?? (() => new Date()))().getTime();
     try {
+      // Bolt refuses only a past timestamp; a future one, which a replay
+      // with a skewed clock could carry, is refused here.
+      if (
+        !timestampWithinWindow(
+          header("x-slack-request-timestamp"),
+          Math.floor(now / 1000),
+        )
+      )
+        throw new Error("The request's timestamp is out of the window.");
       verifySlackRequest({
         body: raw.toString("utf8"),
         headers: {
@@ -478,7 +502,7 @@ export function customAppRoutes(
           ),
           "x-slack-signature": header("x-slack-signature") ?? "",
         },
-        nowMilliseconds: (dependencies.now ?? (() => new Date()))().getTime(),
+        nowMilliseconds: now,
         signingSecret: app.signingSecret,
       });
     } catch {
@@ -494,15 +518,32 @@ export function customAppRoutes(
       return send(400, { error: CUSTOM_WORDS.signature });
     let acked: unknown;
     let wasAcked = false;
-    await dependencies.bolt.processEvent({
-      ack: async (value?: unknown) => {
-        wasAcked = true;
-        acked = value;
-      },
-      body,
-      retryNum: Number(header("x-slack-retry-num")) || undefined,
-      retryReason: header("x-slack-retry-reason"),
-    });
+    try {
+      await dependencies.bolt.processEvent({
+        ack: async (value?: unknown) => {
+          wasAcked = true;
+          acked = value;
+        },
+        body,
+        retryNum: Number(header("x-slack-retry-num")) || undefined,
+        retryReason: header("x-slack-retry-reason"),
+      });
+    } catch (error) {
+      // Bolt's error handler rejects. An event that could not be read or
+      // persisted is not acknowledged: Slack posts it again. A request
+      // whose app is no longer installed there falls through to the 200
+      // below.
+      if (
+        !(error instanceof AuthorizationError) ||
+        !(error.original instanceof NotInstalledError)
+      ) {
+        dependencies.logger.warn("custom_events.failed", {
+          app: appId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return send(500);
+      }
+    }
     if (!wasAcked) {
       // Nothing claimed the request (no listener, or authorization refused
       // it): 200 all the same, so that Slack does not post it again.

@@ -18,7 +18,7 @@ did not choose.
    `assistant:write` (suggested prompts) and `users:read` (guests refused)
    added by the user's decision of 16 October 2026; neither reads a message.
    There is no `chat:write.public`, no user scope, no `channels:history` and no
-   `files:*`. `test/manifest.test.ts` holds this.
+   `files:*`. The install refuses a bot token that lacks a scope (`BOT_SCOPES`).
 2. **Optional thread context** (S-401, S-402) is a separate manifest variant
    with granular history scopes and a reauthorization. A workspace admin turns
    it on (`DATALAYER_SLACK_THREAD_CONTEXT`, off by default). When on, it calls

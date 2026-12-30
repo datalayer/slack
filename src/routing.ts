@@ -14,7 +14,7 @@ import type {
 import { CONNECT_ACTION, HOME_WORDS } from "./home.js";
 import type { AccountLinks } from "./host-installations.js";
 import { escapeSlack, slackLink } from "./presentation.js";
-import type { SlackMessage, SlackPort } from "./slack-port.js";
+import { SELF, type SlackMessage, type SlackPort } from "./slack-port.js";
 import type { SlackStore } from "./store.js";
 
 /** The application selector's action: one application chosen for the thread. */
@@ -106,7 +106,7 @@ export class TurnRouting {
         ok: false,
         refusal: "external",
         message: {
-          text: `@Datalayer does not answer in Slack Connect or shared channels yet. Ask it in a direct message or a channel of your own workspace. ${this.#docs("limits-and-availability")}`,
+          text: `${SELF} does not answer in Slack Connect or shared channels yet. Ask it in a direct message or a channel of your own workspace. ${this.#docs("limits-and-availability")}`,
         },
       };
 
@@ -121,7 +121,7 @@ export class TurnRouting {
         ok: false,
         refusal: "external",
         message: {
-          text: `@Datalayer does not answer people of another organization yet. ${this.#docs("limits-and-availability")}`,
+          text: `${SELF} does not answer people of another organization yet. ${this.#docs("limits-and-availability")}`,
         },
       };
     if (member.guest)
@@ -129,7 +129,7 @@ export class TurnRouting {
         ok: false,
         refusal: "guest",
         message: {
-          text: `@Datalayer does not answer guests of this workspace yet. ${this.#docs("limits-and-availability")}`,
+          text: `${SELF} does not answer guests of this workspace yet. ${this.#docs("limits-and-availability")}`,
         },
       };
 
@@ -148,7 +148,7 @@ export class TurnRouting {
                   type: "section",
                   text: {
                     type: "mrkdwn",
-                    text: `Connect your Datalayer account before asking @Datalayer: nothing was answered. The link works once, for ten minutes; then mention @Datalayer again. <${this.webUrl}/docs/agents/channels/slack#developer-install-and-connect|How it works>`,
+                    text: `Connect your Datalayer account before asking ${SELF}: nothing was answered. The link works once, for ten minutes; then mention ${SELF} again. <${this.webUrl}/docs/agents/channels/slack#developer-install-and-connect|How it works>`,
                   },
                 },
                 {
@@ -164,10 +164,10 @@ export class TurnRouting {
                   ],
                 },
               ],
-              text: `Connect your Datalayer account before asking @Datalayer: <${connect}|Connect your Datalayer account> (the link works once, for ten minutes). How it works: ${this.webUrl}/docs/agents/channels/slack#developer-install-and-connect`,
+              text: `Connect your Datalayer account before asking ${SELF}: <${connect}|Connect your Datalayer account> (the link works once, for ten minutes). How it works: ${this.webUrl}/docs/agents/channels/slack#developer-install-and-connect`,
             }
           : {
-              text: `Connect your Datalayer account before asking @Datalayer: ${this.webUrl}/docs/agents/channels/slack#developer-install-and-connect`,
+              text: `Connect your Datalayer account before asking ${SELF}: ${this.webUrl}/docs/agents/channels/slack#developer-install-and-connect`,
             },
       };
     }
@@ -195,7 +195,7 @@ export class TurnRouting {
             ok: false,
             refusal: "channel-denied",
             message: {
-              text: `@Datalayer is turned off in this channel by your Datalayer administrator. Ask it in a direct message instead. ${this.#docs("developer-administration")}`,
+              text: `${SELF} is turned off in this channel by your Datalayer administrator. Ask it in a direct message instead. ${this.#docs("developer-administration")}`,
             },
           };
         case "not-shipped-here":
@@ -204,7 +204,7 @@ export class TurnRouting {
             refusal: "not-shipped-here",
             message: {
               text: resolution.allowance
-                ? `${escapeSlack(resolution.allowance.name)} does not answer in this channel any more. Mention @Datalayer in a new message to ask the agent shipped here, or ask in a direct message. ${this.#docs("ship-an-agent")}`
+                ? `${escapeSlack(resolution.allowance.name)} does not answer in this channel any more. Mention ${SELF} in a new message to ask the agent shipped here, or ask in a direct message. ${this.#docs("ship-an-agent")}`
                 : `No agent was shipped to this channel yet. The agent's owner ships one here from Datalayer with this channel's id, ${prompt.channelId}; meanwhile ask in a direct message. ${this.#docs("ship-an-agent")}`,
             },
           };

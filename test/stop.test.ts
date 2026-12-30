@@ -6,7 +6,6 @@ import {
   type SemanticEvent,
 } from "@datalayer/agent-runtimes/lib/portable/hosts";
 import { registerSlackListeners } from "../src/bolt.js";
-import { readConfig } from "../src/config.js";
 import { STOP_ACTION, TurnPresentation } from "../src/presentation.js";
 import {
   busyNotice,
@@ -173,16 +172,7 @@ describe("Stop while an answer streams: the busy notice (S-206)", () => {
       authorize: async () => ({ botToken: "xoxb-test", botUserId: "B1" }),
       signingSecret: "signing-secret",
     });
-    registerSlackListeners(
-      app,
-      readConfig({
-        NODE_ENV: "test",
-        DATALAYER_SLACK_SIGNING_SECRET: "signing-secret",
-      }),
-      service,
-      new KeptQueue(),
-      { consume: false },
-    );
+    registerSlackListeners(app, service, new KeptQueue(), { consume: false });
     const first = service.handlePrompt(promptOf(), "B1");
     await tick();
     // The streamed answer has no Stop: Bob asks again and gets the notice.
@@ -245,16 +235,7 @@ function appOf(service: SlackAgentService): App {
     authorize: async () => ({ botToken: "xoxb-test", botUserId: "B1" }),
     signingSecret: "signing-secret",
   });
-  registerSlackListeners(
-    app,
-    readConfig({
-      NODE_ENV: "test",
-      DATALAYER_SLACK_SIGNING_SECRET: "signing-secret",
-    }),
-    service,
-    new KeptQueue(),
-    { consume: false },
-  );
+  registerSlackListeners(app, service, new KeptQueue(), { consume: false });
   return app;
 }
 

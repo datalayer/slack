@@ -31,7 +31,7 @@ import {
   TurnPresentation,
   type OpenValue,
 } from "./presentation.js";
-import type { SlackMessage, SlackPort } from "./slack-port.js";
+import { SELF, type SlackMessage, type SlackPort } from "./slack-port.js";
 import type { SlackStore } from "./store.js";
 
 /**
@@ -88,7 +88,7 @@ export const OPEN_WORDS = {
   notHere:
     "This conversation is no longer in this thread. Open the agent in Datalayer, where its conversations are kept.",
   notYours: (owner?: string) =>
-    `This is ${owner ? `<@${owner}>'s` : "another person's"} conversation: only they can open it in Datalayer. Mention @Datalayer to start your own.`,
+    `This is ${owner ? `<@${owner}>'s` : "another person's"} conversation: only they can open it in Datalayer. Mention ${SELF} to start your own.`,
   refused: (detail: string) => `Datalayer did not make the link: ${detail}`,
 } as const;
 
@@ -499,7 +499,6 @@ export const DECISION_WORDS: Record<
   changed:
     "This approval is no longer the one the card showed: review it in Datalayer.",
   "not-here": "This approval is no longer shown here: review it in Datalayer.",
-  "not-linked":
-    "Connect your Datalayer account from @Datalayer's Home before deciding from Slack.",
+  "not-linked": `Connect your Datalayer account from ${SELF}'s Home before deciding from Slack.`,
   "not-yours": "Only the person this approval waits on decides it.",
 };

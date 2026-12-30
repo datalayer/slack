@@ -80,7 +80,7 @@ export const POST_WORDS = {
   invalid: "The request is not one this service reads.",
   massMentions: `This text would notify many people (@channel, @here, @everyone, a user group, or more than ${POST_MENTION_LIMIT} people): it is posted only when notifying everyone was allowed.`,
   notInPlace:
-    "@Datalayer is not in that channel, or it does not exist: invite @Datalayer there first.",
+    "The agent's Slack app is not in that channel, or it does not exist: invite the app there first.",
   notVerified: "The request was not signed by Datalayer for this workspace.",
   provider: (code?: string) =>
     `Slack did not take the post${code ? ` (${code})` : ""}: nothing was posted.`,

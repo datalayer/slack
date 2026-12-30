@@ -2,6 +2,7 @@ import type { KnownBlock } from "@slack/types";
 
 import type { ThreadKey } from "./domain.js";
 import { escapeSlack } from "./presentation.js";
+import { SELF } from "./slack-port.js";
 
 /**
  * Optional thread context (ADR 0003, S-401, S-402): off
@@ -167,6 +168,6 @@ export function inspectedContext(context: ThreadContext): {
         text: `<@${one.slackUserId}>: ${escapeSlack(one.text).slice(0, 2_900)}`,
       },
     })),
-    text: `The ${context.messages.length} messages @Datalayer used from this thread.`,
+    text: `The ${context.messages.length} messages ${SELF} used from this thread.`,
   };
 }

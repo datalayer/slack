@@ -255,7 +255,7 @@ describe("questions and the event policy (S-307, S-308)", () => {
     ).toContain("Reply in this thread to answer.");
     expect(
       JSON.stringify(asking.message(OPEN, { direct: false }).blocks),
-    ).toContain("Answer in this thread by mentioning @Datalayer");
+    ).toContain("Answer in this thread by mentioning <@app>");
     expect(asking.message(OPEN).text).toBe("Which quarter?");
   });
 

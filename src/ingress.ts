@@ -61,10 +61,7 @@ export function botUserOf(envelope: EventEnvelope): string | undefined {
   return envelope.authorizations?.find((one) => one.is_bot)?.user_id;
 }
 
-export function ingressOf(
-  envelope: EventEnvelope,
-  configuredBotUserId?: string,
-): Ingress {
+export function ingressOf(envelope: EventEnvelope): Ingress {
   const event = envelope.event;
   if (envelope.type !== "event_callback" || !event || !envelope.event_id)
     return { kind: "ignore", reason: "not-an-event" };
@@ -72,7 +69,7 @@ export function ingressOf(
   const teamId = str(envelope.team_id);
   if (!appId || !teamId)
     return { kind: "ignore", reason: "unsigned-installation" };
-  const botUserId = configuredBotUserId ?? botUserOf(envelope);
+  const botUserId = botUserOf(envelope);
   const type = str(event.type);
   const subtype = str(event.subtype);
   const channel = str(event.channel);

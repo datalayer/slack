@@ -6,7 +6,6 @@ import { HostRefusedError } from "@datalayer/agent-runtimes/lib/portable/hosts";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BOT_SCOPES } from "../src/bolt.js";
-import type { Config } from "../src/config.js";
 import {
   CUSTOM_BOT_EVENTS,
   CUSTOM_EVENTS_ROUTE,
@@ -433,10 +432,7 @@ describe("the Bolt app for custom apps", () => {
   it("authorizes each request as the app the body names, with the token the person pasted", async () => {
     const deps = dependencies();
     await installCustomApp(deps, request());
-    const bolt = createCustomAppsBolt(
-      { NODE_ENV: "test" } as unknown as Config,
-      deps.store,
-    );
+    const bolt = createCustomAppsBolt({ NODE_ENV: "test" }, deps.store);
     const seen: Array<{ token?: string; botUserId?: string; botId?: string }> =
       [];
     bolt.event("app_mention", async ({ context }) => {

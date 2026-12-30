@@ -6,6 +6,26 @@ import type {
   ThreadKey,
 } from "./domain.js";
 
+/**
+ * How a sentence names the app it is said by. Every app is one a person
+ * brought, under its own name: the port puts the app's own bot mention here
+ * ({@link asSelf}), which Slack shows as that name. No Slack user id is
+ * lower case, so the marker is nobody's mention.
+ */
+export const SELF = "<@app>";
+
+/** What is said, each {@link SELF} in it the mention of the app's own bot user. */
+export function asSelf<T>(said: T, botUserId: string): T {
+  const json = JSON.stringify(said);
+  return json.includes(SELF)
+    ? (JSON.parse(json.replaceAll(SELF, `<@${botUserId}>`)) as T)
+    : said;
+}
+
+/** Words of the shared host kit, which call the app "@Datalayer": named as this app. */
+export const selfNamed = (words: string): string =>
+  words.replaceAll("@Datalayer", SELF);
+
 export type SlackMessage = Readonly<{
   blocks?: readonly KnownBlock[] | readonly unknown[];
   text: string;

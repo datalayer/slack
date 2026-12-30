@@ -2,7 +2,7 @@
   "name": "@datalayer/slack",
   "version": "0.2.0",
   "private": true,
-  "description": "The @Datalayer Slack application",
+  "description": "Datalayer's Slack service: the apps people bring for their agents",
   "author": "Datalayer",
   "license": "BSD-3-Clause",
   "type": "module",
@@ -17,19 +17,14 @@
     "build": "tsc -p tsconfig.build.json",
     "build:lib": "tsc -p tsconfig.build.json",
     "bundle": "node --import tsx scripts/bundle.ts",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run check:imports && npm run manifest:check && npm test && npm run bundle",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run check:imports && npm test && npm run bundle",
     "check:imports": "node --import tsx scripts/bundle.ts --check",
     "check:installed": "node --import tsx scripts/check-installed.ts",
     "dev": "node --env-file-if-exists=.env --import tsx --watch src/index.ts",
-    "dev:http": "DATALAYER_SLACK_TRANSPORT=http node --env-file-if-exists=.env --import tsx --watch src/index.ts",
-    "dev:socket": "DATALAYER_SLACK_TRANSPORT=socket node --env-file-if-exists=.env --import tsx --watch src/index.ts",
     "fetch:agent-runtimes": "node scripts/fetch-agent-runtimes.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint src test scripts",
-    "manifest:check": "node --import tsx scripts/verify-manifest.ts",
-    "manifest:render": "node --import tsx scripts/render-manifest.ts",
-    "slack-app": "node --import tsx scripts/slack-app.ts",
     "start": "node dist/index.js",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -59,7 +54,6 @@
     "tsx": "4.20.6",
     "typescript": "5.9.3",
     "typescript-eslint": "8.69.0",
-    "vitest": "4.0.18",
-    "yaml": "2.9.1"
+    "vitest": "4.0.18"
   }
 }

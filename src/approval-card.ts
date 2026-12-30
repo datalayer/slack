@@ -1,5 +1,6 @@
 import type { KnownBlock, ModalView } from "@slack/types";
 
+import { selfNamed } from "./slack-port.js";
 import {
   hostMayDecide,
   renderApproval,
@@ -123,7 +124,9 @@ export function approvalCard(
   }
   const fits = valueBlocks.length + CARD_OWN_BLOCKS <= SLACK_BLOCKS_PER_MESSAGE;
   const offersDecision = fits && hostMayDecide(presentation) && typed.complete;
-  const why: string[] = [...typed.reasons.map(mrkdwnEscape)];
+  const why: string[] = typed.reasons.map((one) =>
+    selfNamed(mrkdwnEscape(one)),
+  );
   if (!fits)
     why.push(
       "It is too long to show whole in Slack: read it whole in Datalayer before deciding.",
@@ -135,7 +138,7 @@ export function approvalCard(
   if (!hostMayDecide(presentation))
     why.push(
       ...(presentation.reasons.length > 0
-        ? presentation.reasons.map(mrkdwnEscape)
+        ? presentation.reasons.map((one) => selfNamed(mrkdwnEscape(one)))
         : ["It is decided in Datalayer."]),
     );
   const asked = presentation.created_at

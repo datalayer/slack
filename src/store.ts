@@ -30,15 +30,6 @@ import {
   type ThreadKey,
 } from "./domain.js";
 
-/** A bot token Slack answered for a refresh token (token rotation, S-102). */
-export type RotatedBotToken = Readonly<{
-  botToken: string;
-  botRefreshToken: string;
-  /** UTC seconds. */
-  botTokenExpiresAt: number;
-  updatedAt: string;
-}>;
-
 export interface SlackStore extends QuotaStore {
   /** Claim an event, action or delivery once: `false` when already claimed. */
   claimEvent(eventId: string): Promise<boolean>;
@@ -99,14 +90,6 @@ export interface SlackStore extends QuotaStore {
    * never forgets the workspace's host key.
    */
   putInstallation(installation: SlackInstallation): Promise<void>;
-  /**
-   * Keep a refreshed bot token on an active installation only: `false` when
-   * the workspace is gone or disconnected, which a refresh never revives.
-   */
-  rotateBotToken(
-    key: SlackInstallationKey,
-    rotated: RotatedBotToken,
-  ): Promise<boolean>;
   putThread(binding: ThreadBinding): Promise<void>;
   putUserLink(link: SlackUserLink): Promise<void>;
   /** Keep the default application Datalayer answered; none: forgotten (a direct message then has no agent). */
@@ -408,16 +391,6 @@ export class MemorySlackStore implements SlackStore {
     });
   }
 
-  async rotateBotToken(
-    key: SlackInstallationKey,
-    rotated: RotatedBotToken,
-  ): Promise<boolean> {
-    const before = this.#installations.get(installationKey(key));
-    if (!before || before.status !== "active") return false;
-    this.#installations.set(installationKey(key), { ...before, ...rotated });
-    return true;
-  }
-
   async putThread(binding: ThreadBinding): Promise<void> {
     this.#threads.set(threadKey(binding), binding);
   }
@@ -430,7 +403,8 @@ export class MemorySlackStore implements SlackStore {
     key: SlackInstallationKey,
     applicationId: string | undefined,
   ): Promise<void> {
-    if (applicationId) this.#applications.set(installationKey(key), applicationId);
+    if (applicationId)
+      this.#applications.set(installationKey(key), applicationId);
     else this.#applications.delete(installationKey(key));
   }
 

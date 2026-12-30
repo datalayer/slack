@@ -1,4 +1,4 @@
-.PHONY: check dev-socket image push
+.PHONY: check image push
 
 # The image's tag: bump it for every push, never overwrite a pushed tag.
 # 0.1.0 pushed 16 October 2026 from 997ad41; 0.1.1 from 698b44b (A-17, S-101).
@@ -70,19 +70,3 @@ push:
 
 check:
 	npm run check
-
-dev-socket:
-	@test -n "$$DATALAYER_API_KEY" || { \
-		echo "DATALAYER_API_KEY is not set. Export your development API key first." >&2; \
-		exit 1; \
-	}
-	@DATALAYER_DEV_HOST_TOKEN="$$DATALAYER_API_KEY" npm run dev:socket
-
-# Create or update a Slack app from manifests/<env>.yaml:
-# rotates the configuration token in the core1 rc first; on create, the ids and
-# secrets go to the rc, and with DEPLOY=1 the app's ids, secrets and public
-# origin also go to the run1 rc, which up.sh gives the chart on `p reup datalayer-slack`.
-# make slack-app ENV=development | ENV=production DEPLOY=1
-slack-app:
-	@test -n "$(ENV)" || (echo "ENV=development|staging|production" && exit 1)
-	npm run --silent slack-app -- $(ENV) $(if $(DEPLOY),--deploy,)

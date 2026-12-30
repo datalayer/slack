@@ -33,6 +33,8 @@ import {
 } from "./session-channels.js";
 import {
   isDirectChannel,
+  SELF,
+  selfNamed,
   type SlackMessage,
   type SlackPort,
 } from "./slack-port.js";
@@ -82,10 +84,9 @@ export function busyNotice(
 ): SlackMessage {
   if (!running.sessionId)
     return {
-      text: "@Datalayer is still answering in this thread. Wait for its answer, then ask again.",
+      text: `${SELF} is still answering in this thread. Wait for its answer, then ask again.`,
     };
-  const text =
-    "@Datalayer is still answering in this thread. Wait for its answer, or stop it here, then ask again.";
+  const text = `${SELF} is still answering in this thread. Wait for its answer, or stop it here, then ask again.`;
   return {
     blocks: [
       { type: "section", text: { type: "mrkdwn", text } },
@@ -104,8 +105,7 @@ export function busyNotice(
               s: running.sessionId,
               t: thread.threadTs,
             } satisfies StopValue),
-            accessibility_label:
-              "Stop the answer @Datalayer is writing in this thread",
+            accessibility_label: "Stop the answer being written in this thread",
           },
         ],
       },
@@ -252,7 +252,7 @@ export class SlackAgentService {
     if (!text) {
       await this.store.settleInbound(prompt.eventId, "refused");
       await this.privately(prompt, prompt.userId, {
-        text: "Add a question after @Datalayer.",
+        text: `Add a question after ${SELF}.`,
       });
       return;
     }
@@ -357,14 +357,16 @@ export class SlackAgentService {
         await this.store.endTurn(prompt, prompt.eventId);
         await this.#refused(prompt, "quota");
         await this.privately(prompt, prompt.userId, {
-          text: quotaWords(
-            {
-              limit: taken.entry.limit,
-              ok: false,
-              resetsAt: resetOf(now),
-              scope: taken.entry.scope,
-            },
-            "this workspace",
+          text: selfNamed(
+            quotaWords(
+              {
+                limit: taken.entry.limit,
+                ok: false,
+                resetsAt: resetOf(now),
+                scope: taken.entry.scope,
+              },
+              "this workspace",
+            ),
           ),
         });
         return undefined;
@@ -566,7 +568,7 @@ export class SlackAgentService {
     if (!text) {
       await this.store.settleInbound(prompt.eventId, "refused");
       await this.privately(prompt, prompt.userId, {
-        text: "Add a question after @Datalayer.",
+        text: `Add a question after ${SELF}.`,
       });
       return true;
     }

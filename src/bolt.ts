@@ -1,22 +1,12 @@
-import {
-  App,
-  LogLevel,
-  MemoryInstallationStore,
-  type BlockAction,
-  type CustomRoute,
-  type InstallationStore,
-  type Logger,
-} from "@slack/bolt";
+import type { App, BlockAction, Logger } from "@slack/bolt";
 import type { KnownBlock } from "@slack/types";
 import type { WebClient } from "@slack/web-api";
 import type {
-  DatalayerHostClient,
   Tracer,
   WorkQueue,
 } from "@datalayer/agent-runtimes/lib/portable/hosts";
 
 import { BotTokens } from "./bot-tokens.js";
-import type { Config } from "./config.js";
 import {
   INBOUND_TTL_MS,
   type SlackInstallation,
@@ -40,7 +30,6 @@ import {
   OPEN_LINK_ACTION,
   type DeliveryHandler,
 } from "./deliveries.js";
-import { guardRequestTimestamps } from "./health.js";
 import {
   CONNECT_ACTION,
   DOCS_ACTION,
@@ -66,14 +55,10 @@ import {
 } from "./routing.js";
 import type { HostInstallations } from "./host-installations.js";
 import {
-  escapeHtml,
-  page,
-  startBoundInstall,
-  type SignedStateStore,
-} from "./oauth-state.js";
-import {
+  asSelf,
   isDirectChannel,
   isThreadKey,
+  SELF,
   slackErrorOf,
   slackMemberOf,
   type PrivatePlace,
@@ -102,7 +87,6 @@ export class BoltSlackPort implements SlackPort {
     readonly store: SlackStore,
     options: { streaming?: boolean; tokens?: BotTokens } = {},
   ) {
-    // The workspace's bot token, refreshed first when it rotates (S-102).
     this.tokens = options.tokens ?? new BotTokens(store);
     if (options.streaming)
       this.streaming = {
@@ -127,10 +111,13 @@ export class BoltSlackPort implements SlackPort {
           return response.ts;
         },
         stop: async (key, ts, message) => {
+          const { botToken, botUserId } = await this.tokens.active(key);
           await this.client.chat.stopStream({
-            blocks: message.blocks as KnownBlock[] | undefined,
+            blocks: asSelf(message.blocks, botUserId) as
+              | KnownBlock[]
+              | undefined,
             channel: key.channelId,
-            token: await this.#token(key),
+            token: botToken,
             ts,
           });
         },
@@ -142,13 +129,13 @@ export class BoltSlackPort implements SlackPort {
     userId: string,
     message: SlackMessage,
   ): Promise<{ channelId: string; ts: string }> {
-    const token = await this.#token(key);
-    // Posted to the user's id: @Datalayer's Messages tab, with `chat:write`
+    const { botToken, botUserId } = await this.tokens.active(key);
+    // Posted to the user's id: the app's Messages tab, with `chat:write`
     // only (no `im:write` to open a conversation).
     const response = await this.client.chat.postMessage({
       channel: userId,
-      token,
-      ...message,
+      token: botToken,
+      ...asSelf(message, botUserId),
     });
     if (!response.channel || !response.ts)
       throw new Error("Slack did not return the direct message.");
@@ -161,18 +148,18 @@ export class BoltSlackPort implements SlackPort {
     message: SlackMessage,
   ): Promise<void> {
     // In a channel: an ephemeral message only this person sees
-    // (`chat:write`); anywhere else, their direct message with @Datalayer.
+    // (`chat:write`); anywhere else, their direct message with the app.
     if (isThreadKey(key) && !isDirectChannel(key.channelId)) {
-      const token = await this.#token(key);
+      const { botToken, botUserId } = await this.tokens.active(key);
       await this.client.chat.postEphemeral({
         channel: key.channelId,
         // "Ephemeral messages in threads are only shown if there is already
         // an active thread" (chat.postEphemeral): for a mention that opens
         // its thread, it is said in the channel, where the person sees it.
         ...(key.opensThread ? {} : { thread_ts: key.threadTs }),
-        token,
+        token: botToken,
         user: userId,
-        ...(message as { text: string }),
+        ...(asSelf(message, botUserId) as { text: string }),
       });
       return;
     }
@@ -180,12 +167,12 @@ export class BoltSlackPort implements SlackPort {
   }
 
   async postThread(key: ThreadKey, message: SlackMessage): Promise<string> {
-    const token = await this.#token(key);
+    const { botToken, botUserId } = await this.tokens.active(key);
     const response = await this.client.chat.postMessage({
       channel: key.channelId,
       thread_ts: key.threadTs,
-      token,
-      ...message,
+      token: botToken,
+      ...asSelf(message, botUserId),
     });
     if (!response.ts)
       throw new Error("Slack did not return a message timestamp.");
@@ -197,7 +184,7 @@ export class BoltSlackPort implements SlackPort {
     channelId: string,
     message: SlackMessage,
   ): Promise<string> {
-    const token = await this.tokens.tokenOf(installation);
+    const token = this.tokens.tokenOf(installation);
     // No `thread_ts`: a new top-level message.
     const response = await this.client.chat.postMessage({
       channel: channelId,
@@ -213,7 +200,7 @@ export class BoltSlackPort implements SlackPort {
     installation: SlackInstallation,
     channelId: string,
   ): Promise<SlackChannel | undefined> {
-    const token = await this.tokens.tokenOf(installation);
+    const token = this.tokens.tokenOf(installation);
     try {
       const response = await this.client.conversations.info({
         channel: channelId,
@@ -233,12 +220,12 @@ export class BoltSlackPort implements SlackPort {
     messageTs: string,
     message: SlackMessage,
   ): Promise<void> {
-    const token = await this.#token(key);
+    const { botToken, botUserId } = await this.tokens.active(key);
     await this.client.chat.update({
       channel: key.channelId,
       ts: messageTs,
-      token,
-      ...message,
+      token: botToken,
+      ...asSelf(message, botUserId),
     });
   }
 
@@ -286,125 +273,12 @@ export const BOT_SCOPES = [
   "users:read",
 ];
 
-export type BoltAppOptions = Readonly<{
-  /** The routes served beside Slack's: Datalayer's signed deliveries. */
-  customRoutes?: CustomRoute[];
-  installationStore?: InstallationStore;
-  /** Signed, one-use OAuth state that carries the Deploy card's bind code. */
-  stateStore?: SignedStateStore;
-}>;
-
-export function oauthConfigured(config: Config): boolean {
-  return Boolean(
-    config.DATALAYER_SLACK_CLIENT_ID &&
-      config.DATALAYER_SLACK_CLIENT_SECRET &&
-      config.DATALAYER_SLACK_STATE_SECRET &&
-      config.DATALAYER_SLACK_REDIRECT_URI,
-  );
-}
-
-/** Where Slack posts signed events and actions. */
-export const SLACK_EVENTS_PATH = "/slack/events";
-
-export function createBoltApp(
-  config: Config,
-  options: BoltAppOptions = {},
-): App {
-  const app = boltApp(config, options);
-  if (config.DATALAYER_SLACK_TRANSPORT === "http")
-    guardRequestTimestamps(app, [SLACK_EVENTS_PATH]);
-  return app;
-}
-
-function boltApp(config: Config, options: BoltAppOptions): App {
-  const oauth = oauthConfigured(config);
-  const stateStore = options.stateStore;
-  return new App({
-    appToken: config.DATALAYER_SLACK_APP_TOKEN,
-    // A 429 is rejected to the caller, whose limiter waits Slack's
-    // Retry-After (rate-limit.ts), rather than absorbed by the client
-    // pausing its whole queue (S-206).
-    clientOptions: { rejectRateLimitedCalls: true },
-    clientId: oauth ? config.DATALAYER_SLACK_CLIENT_ID : undefined,
-    clientSecret: oauth ? config.DATALAYER_SLACK_CLIENT_SECRET : undefined,
-    customRoutes: options.customRoutes,
-    installationStore: oauth
-      ? (options.installationStore ?? new MemoryInstallationStore())
-      : undefined,
-    installerOptions: oauth
-      ? {
-          directInstall: true,
-          installPath: "/slack/install",
-          redirectUriPath: new URL(
-            config.DATALAYER_SLACK_REDIRECT_URI ??
-              "https://invalid.local/slack/oauth/callback",
-          ).pathname,
-          stateStore,
-          installPathOptions: stateStore
-            ? {
-                // The Deploy card's code rides in this request's own state,
-                // never in an option shared with another request.
-                beforeRedirection: async (request, response) =>
-                  startBoundInstall(request, response, {
-                    clientId: config.DATALAYER_SLACK_CLIENT_ID ?? "",
-                    redirectUri: config.DATALAYER_SLACK_REDIRECT_URI,
-                    requireBind: config.NODE_ENV !== "development",
-                    scopes: BOT_SCOPES,
-                    stateStore,
-                    webUrl: config.DATALAYER_WEB_URL,
-                  }),
-              }
-            : undefined,
-          callbackOptions: {
-            success: (installation, _options, _request, response) => {
-              const team = installation.team?.name ?? "your workspace";
-              response.writeHead(200, {
-                "content-type": "text/html; charset=utf-8",
-              });
-              response.end(
-                page(
-                  "@Datalayer is installed",
-                  `@Datalayer answers in ${escapeHtml(team)} as the agent you installed it for. Each person connects their own Datalayer account from @Datalayer's Home in Slack. <a href="${escapeHtml(config.DATALAYER_WEB_URL)}/docs/agents/channels/slack">Read the guide</a>.`,
-                ),
-              );
-            },
-            failure: (_error, _options, _request, response) => {
-              response.writeHead(400, {
-                "content-type": "text/html; charset=utf-8",
-              });
-              response.end(
-                page(
-                  "@Datalayer was not installed",
-                  `The install did not finish: its code from Datalayer was used, it expired (ten minutes), or Slack did not confirm it. Install again from the agent's Deploy tab in Datalayer. <a href="${escapeHtml(config.DATALAYER_WEB_URL)}/docs/agents/channels/slack">Read the guide</a>.`,
-                ),
-              );
-            },
-          },
-        }
-      : undefined,
-    logLevel:
-      config.NODE_ENV === "development" ? LogLevel.DEBUG : LogLevel.INFO,
-    // Over HTTP, an event is acknowledged once its listener persisted it
-    // (4–5); listeners never call Slack or Datalayer.
-    processBeforeResponse: config.DATALAYER_SLACK_TRANSPORT === "http",
-    redirectUri: oauth ? config.DATALAYER_SLACK_REDIRECT_URI : undefined,
-    signingSecret:
-      config.DATALAYER_SLACK_SIGNING_SECRET ??
-      "socket-mode-does-not-use-this-secret",
-    scopes: oauth ? BOT_SCOPES : undefined,
-    socketMode: config.DATALAYER_SLACK_TRANSPORT === "socket",
-    stateSecret:
-      oauth && !stateStore ? config.DATALAYER_SLACK_STATE_SECRET : undefined,
-    token: oauth ? undefined : config.DATALAYER_SLACK_BOT_TOKEN,
-  });
-}
-
 export type SlackListenerParts = Readonly<{
   deliveries?: DeliveryHandler;
   hosts?: HostInstallations;
   /** Whether this process works the queue: not an ingress-only replica. */
   consume?: boolean;
-  /** The workspace's bot token, refreshed when it rotates (S-102). */
+  /** Each installation's bot token. */
   tokens?: BotTokens;
   tracer?: Tracer;
   /** Where App Home reads the default application's starters (S-104). */
@@ -426,7 +300,6 @@ const installationKeyOf = (body: {
 
 export function registerSlackListeners(
   app: App,
-  config: Config,
   service: SlackAgentService,
   queue: WorkQueue<SlackJob>,
   parts: SlackListenerParts = {},
@@ -440,12 +313,14 @@ export function registerSlackListeners(
     publishHome: async (key, userId, view) => {
       const installation = await service.store.getInstallation(key);
       if (!installation) return;
-      const token = await tokens.token(key);
+      const token = tokens.tokenOf(installation);
       await service.limiter.retry("views.publish", userId, () =>
         app.client.views.publish({
           token,
           user_id: userId,
-          view: view as Parameters<typeof app.client.views.publish>[0]["view"],
+          view: asSelf(view, installation.botUserId) as Parameters<
+            typeof app.client.views.publish
+          >[0]["view"],
         }),
       );
     },
@@ -455,7 +330,7 @@ export function registerSlackListeners(
   // Events: normalized without a network call, persisted once by their
   // event id, then acknowledged (processBeforeResponse for HTTP).
   const enqueueEvent = async (body: EventEnvelope, logger: Logger) => {
-    const ingress = ingressOf(body, config.DATALAYER_SLACK_BOT_USER_ID);
+    const ingress = ingressOf(body);
     const key = body.event_id;
     if (!key) return;
     const job: SlackJob | undefined =
@@ -672,7 +547,7 @@ export function registerSlackListeners(
       );
       if (outcome === "refused")
         await service.privately(thread ?? key, action.user.id, {
-          text: "That choice is not available to you any more. Mention @Datalayer again.",
+          text: `That choice is not available to you any more. Mention ${SELF} again.`,
         });
     } catch (error) {
       logger.error("Failed to take the application choice", error);
@@ -690,12 +565,12 @@ export function registerSlackListeners(
         const ok = await worker.startOver(thread, action.user.id);
         await service.privately(thread, action.user.id, {
           text: ok
-            ? "Started over: the next @Datalayer message in this thread opens a new session. The earlier one stays in Datalayer."
+            ? `Started over: the next ${SELF} message in this thread opens a new session. The earlier one stays in Datalayer.`
             : "Only the person who started this thread's session can start over, and not while it answers.",
         });
         if (ok)
           await service.slack.postThread(thread, {
-            text: "This thread was started over: the next @Datalayer message opens a new session.",
+            text: `This thread was started over: the next ${SELF} message opens a new session.`,
           });
       } else if (pressed.selected_option.value === USE_ANOTHER) {
         await service.privately(
@@ -921,61 +796,3 @@ export async function uninstallSlackWorkspace(
 }
 
 export type { SlackJob } from "./worker.js";
-
-/**
- * The development workspace, from the environment. Given a host key
- * (development only), it is bound as an install would bind it: the key and
- * the installation's uid, read from Datalayer, kept with the workspace, so
- * its calls carry the key and the outbox poller reads its deliveries.
- * A key Datalayer refuses stops the start.
- */
-export async function seedDevelopmentInstallation(
-  config: Config,
-  store: SlackStore,
-  client: Pick<DatalayerHostClient, "self">,
-): Promise<void> {
-  if (
-    config.NODE_ENV !== "development" ||
-    !config.DATALAYER_SLACK_APP_ID ||
-    !config.DATALAYER_SLACK_TEAM_ID ||
-    !config.DATALAYER_SLACK_BOT_TOKEN ||
-    !config.DATALAYER_SLACK_BOT_USER_ID
-  ) {
-    return;
-  }
-  const key: SlackInstallationKey = {
-    appId: config.DATALAYER_SLACK_APP_ID,
-    teamId: config.DATALAYER_SLACK_TEAM_ID,
-  };
-  const hostKey = config.DATALAYER_HOST_KEY;
-  const bound = hostKey
-    ? {
-        datalayerHostKey: hostKey,
-        datalayerHostUid: (await client.self(hostKey)).uid,
-      }
-    : {};
-  await store.putInstallation({
-    ...key,
-    ...bound,
-    botToken: config.DATALAYER_SLACK_BOT_TOKEN,
-    botUserId: config.DATALAYER_SLACK_BOT_USER_ID,
-    installedBy: "development",
-    scopes: ["app_mentions:read", "chat:write", "im:history"],
-    status: "active",
-    updatedAt: new Date().toISOString(),
-  });
-  if (config.DATALAYER_DEFAULT_APP_ID) {
-    // Development's one application answers in direct messages and in any channel it is invited to.
-    await store.setDefaultApplication(key, config.DATALAYER_DEFAULT_APP_ID);
-    await store.setAnywhereApplication(key, config.DATALAYER_DEFAULT_APP_ID);
-  }
-  if (config.DATALAYER_DEV_PRINCIPAL_ID && config.DATALAYER_DEV_SLACK_USER_ID) {
-    await store.putUserLink({
-      ...key,
-      datalayerPrincipalId: config.DATALAYER_DEV_PRINCIPAL_ID,
-      linkedAt: new Date().toISOString(),
-      slackUserId: config.DATALAYER_DEV_SLACK_USER_ID,
-      status: "active",
-    });
-  }
-}

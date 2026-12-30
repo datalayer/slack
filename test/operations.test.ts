@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import {
   healthServer,
   Logger,
@@ -12,9 +10,10 @@ import {
 } from "@datalayer/agent-runtimes/lib/portable/hosts";
 import { describe, expect, it } from "vitest";
 
-import { createBoltApp } from "../src/bolt.js";
+import { createCustomAppsBolt } from "../src/custom-apps.js";
 import { readConfig } from "../src/config.js";
 import { healthRoutes } from "../src/health.js";
+import { MemorySlackStore } from "../src/store.js";
 import { LOG_SALT, traceAttributes } from "../src/observability.js";
 
 describe("health and readiness (S-101)", () => {
@@ -61,24 +60,14 @@ describe("health and readiness (S-101)", () => {
     expect(timestampWithinWindow("soon", now)).toBe(false);
   });
 
-  it("guards the receiver of the app it builds for HTTP", () => {
-    const app = createBoltApp(
-      readConfig({
-        NODE_ENV: "test",
-        DATALAYER_SLACK_CLIENT_ID: "1.2",
-        DATALAYER_SLACK_CLIENT_SECRET: "client-secret",
-        DATALAYER_SLACK_REDIRECT_URI:
-          "https://slack.example/slack/oauth/callback",
-        DATALAYER_SLACK_SIGNING_SECRET: "signing-secret",
-        DATALAYER_SLACK_STATE_SECRET: "s".repeat(32),
-      }),
+  it("serves its routes only: no endpoint of Bolt's own", () => {
+    const app = createCustomAppsBolt(
+      { NODE_ENV: "test" },
+      new MemorySlackStore(),
     );
-    const receiver = (
-      app as unknown as { receiver: { requestListener: { name: string } } }
-    ).receiver;
-    expect(receiver.requestListener.name).not.toBe(
-      "bound unboundRequestListener",
-    );
+    const receiver = (app as unknown as { receiver: { endpoints: string[] } })
+      .receiver;
+    expect(receiver.endpoints).toEqual([]);
   });
 });
 
@@ -160,54 +149,26 @@ describe("redacted logs and pseudonymous traces (S-101)", () => {
   });
 });
 
-describe("the guide, linked where people meet @Datalayer (S-108)", () => {
-  it("links /docs/agents/channels/slack from the OAuth success and failure pages", () => {
-    const source = readFileSync(
-      new URL("../src/bolt.ts", import.meta.url),
-      "utf8",
-    );
-    const pages = [
-      ...source.matchAll(
-        /page\(\s*"@Datalayer (is installed|was not installed)"[\s\S]*?\),\s*\);/g,
-      ),
-    ];
-    expect(pages.map((one) => one[1])).toEqual([
-      "is installed",
-      "was not installed",
-    ]);
-    for (const [page] of pages)
-      expect(page).toContain("/docs/agents/channels/slack");
-  });
-});
-
 describe("ingress and workers scaled apart (A-17)", () => {
   it("streams when available unless turned off, and keeps thread context off unless turned on", () => {
-    const config = readConfig({
-      NODE_ENV: "test",
-      DATALAYER_SLACK_SIGNING_SECRET: "x",
-    });
+    const config = readConfig({ NODE_ENV: "test" });
     expect(config.DATALAYER_SLACK_THREAD_CONTEXT).toBe(false);
     expect(config.DATALAYER_SLACK_STREAMING).toBe(true);
     expect(
       readConfig({
         DATALAYER_SLACK_STREAMING: "false",
         NODE_ENV: "test",
-        DATALAYER_SLACK_SIGNING_SECRET: "x",
       }).DATALAYER_SLACK_STREAMING,
     ).toBe(false);
     expect(config.DATALAYER_SLACK_EVENTS).toBe("quiet");
   });
 
   it("defaults to one process doing both, and needs the durable store to split", () => {
-    expect(
-      readConfig({ NODE_ENV: "test", DATALAYER_SLACK_SIGNING_SECRET: "x" })
-        .DATALAYER_SLACK_ROLE,
-    ).toBe("all");
+    expect(readConfig({ NODE_ENV: "test" }).DATALAYER_SLACK_ROLE).toBe("all");
     expect(() =>
       readConfig({
         DATALAYER_SLACK_ROLE: "worker",
         NODE_ENV: "test",
-        DATALAYER_SLACK_SIGNING_SECRET: "x",
       }),
     ).toThrow(/durable queue/);
   });

@@ -13,7 +13,7 @@ exports[`Block Kit snapshots and limits (S-406) > App Home, connected and not 1`
     },
     {
       "text": {
-        "text": "Ask a Datalayer agent in a direct message, or invite \`@Datalayer\` to a channel and mention it.",
+        "text": "Ask a Datalayer agent in a direct message, or invite <@app> to a channel and mention it.",
         "type": "mrkdwn",
       },
       "type": "section",
@@ -115,7 +115,7 @@ Launch Review",
               "type": "plain_text",
             },
             "text": {
-              "text": "@Datalayer stops answering you here until you connect again. Your Datalayer records stay in Datalayer.",
+              "text": "Your agents stop answering you here until you connect again. Your Datalayer records stay in Datalayer.",
               "type": "plain_text",
             },
             "title": {
@@ -702,7 +702,7 @@ exports[`Block Kit snapshots and limits (S-406) > a text question in a channel: 
     {
       "elements": [
         {
-          "text": "Answer in this thread by mentioning @Datalayer with your answer.",
+          "text": "Answer in this thread by mentioning <@app> with your answer.",
           "type": "mrkdwn",
         },
       ],

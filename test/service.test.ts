@@ -381,9 +381,7 @@ describe("resolving a Slack message to a person and an application (S-202)", () 
     const store = await installedStore({ defaultApplication: "dep-1" });
     const run = serviceOf(store);
     await run.service.handlePrompt(promptOf({ text: "<@B1>" }), "B1");
-    expect(texts(run.slack, "private")[0]).toBe(
-      "Add a question after @Datalayer.",
-    );
+    expect(texts(run.slack, "private")[0]).toBe("Add a question after <@app>.");
     expect(run.agents.requests).toHaveLength(0);
   });
 });

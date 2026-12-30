@@ -1,4 +1,7 @@
-import type { KeyedRecords } from "../../src/oauth-store.js";
+import type { SolrRecords } from "../../src/solr/records.js";
+
+/** A keyed record read, kept and changed. */
+export type KeyedRecords = Pick<SolrRecords, "get" | "put" | "update">;
 
 /**
  * Keyed records in a map, for the stores that only read, keep and change one

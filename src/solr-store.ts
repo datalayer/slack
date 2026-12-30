@@ -33,7 +33,7 @@ import { term } from "./solr/client.js";
 import { CLAIM } from "./solr/queue.js";
 import { SolrQuotaStore } from "./solr/quotas.js";
 import { lockKey, type SolrRecords } from "./solr/records.js";
-import { turnIsStale, type RotatedBotToken, type SlackStore } from "./store.js";
+import { turnIsStale, type SlackStore } from "./store.js";
 
 /**
  * The Slack store in the `slack` Solr collection (`solr/records.ts`): one
@@ -60,7 +60,6 @@ export const KINDS = {
   installation: "installation",
   link: "user_link",
   nextApplication: "next_application",
-  oauth: "oauth_installation",
   thread: "thread",
   turn: "turn",
 } as const;
@@ -72,10 +71,9 @@ const HELD_FOR_MS = 60 * 60_000;
 /** An installation as kept: its secrets encrypted. */
 type KeptInstallation = Omit<
   SlackInstallation,
-  "botToken" | "botRefreshToken" | "datalayerHostKey" | "deliverySecret"
+  "botToken" | "datalayerHostKey" | "deliverySecret"
 > & {
   botToken: EncryptedSecret;
-  botRefreshToken?: EncryptedSecret;
   datalayerHostKey?: EncryptedSecret;
   deliverySecret?: EncryptedSecret;
 };
@@ -94,8 +92,6 @@ type KeptClaim = Readonly<{
 
 type KeptHeld = Readonly<{ prompt: IncomingPrompt; heldAt: string }>;
 
-const refreshTokenData = (key: SlackInstallationKey): string =>
-  `bot-refresh-token:${installationKey(key)}`;
 const customAppData = (appId: string): string => `custom-app:${appId}`;
 const hostKeyData = (key: SlackInstallationKey): string =>
   `host-key:${installationKey(key)}`;
@@ -239,12 +235,6 @@ export class SolrSlackStore implements SlackStore {
         // code never forgets the workspace's key.
         const record: KeptInstallation = {
           ...value,
-          botRefreshToken: value.botRefreshToken
-            ? this.cipher.encrypt(
-                value.botRefreshToken,
-                refreshTokenData(value),
-              )
-            : undefined,
           botToken: this.cipher.encrypt(value.botToken, installationKey(value)),
           datalayerHostKey: value.datalayerHostKey
             ? this.cipher.encrypt(value.datalayerHostKey, hostKeyData(value))
@@ -268,35 +258,6 @@ export class SolrSlackStore implements SlackStore {
     );
   }
 
-  async rotateBotToken(
-    key: SlackInstallationKey,
-    rotated: RotatedBotToken,
-  ): Promise<boolean> {
-    // Only an active installation is changed: a workspace uninstalled while
-    // its token was refreshed is never revived (S-106).
-    let rotatedIt = false;
-    await this.records.update<KeptInstallation>(
-      KINDS.installation,
-      installationKey(key),
-      (before) => {
-        if (before?.status !== "active") return undefined;
-        rotatedIt = true;
-        const record: KeptInstallation = {
-          ...before,
-          botRefreshToken: this.cipher.encrypt(
-            rotated.botRefreshToken,
-            refreshTokenData(key),
-          ),
-          botToken: this.cipher.encrypt(rotated.botToken, installationKey(key)),
-          botTokenExpiresAt: rotated.botTokenExpiresAt,
-          updatedAt: rotated.updatedAt,
-        };
-        return { fields: installationFields(record), record };
-      },
-    );
-    return rotatedIt;
-  }
-
   /** The installation and every record of it: what the foreign keys cascaded. */
   async deleteInstallation(key: SlackInstallationKey): Promise<void> {
     await this.records.locked(
@@ -312,9 +273,6 @@ export class SolrSlackStore implements SlackStore {
     const key = keyOf(kept);
     return {
       ...kept,
-      botRefreshToken: kept.botRefreshToken
-        ? this.cipher.decrypt(kept.botRefreshToken, refreshTokenData(key))
-        : undefined,
       botToken: this.cipher.decrypt(kept.botToken, installationKey(key)),
       datalayerHostKey: kept.datalayerHostKey
         ? this.cipher.decrypt(kept.datalayerHostKey, hostKeyData(key))
@@ -446,7 +404,10 @@ export class SolrSlackStore implements SlackStore {
     applicationId: string | undefined,
   ): Promise<void> {
     if (!applicationId) {
-      await this.records.remove(KINDS.anywhereApplication, installationKey(key));
+      await this.records.remove(
+        KINDS.anywhereApplication,
+        installationKey(key),
+      );
       return;
     }
     await this.records.put(

@@ -347,7 +347,7 @@ describe("what an agent's post is refused for", () => {
         ok: false,
         error: "not_in_place",
         detail:
-          "@Datalayer is not in that channel, or it does not exist: invite @Datalayer there first.",
+          "The agent's Slack app is not in that channel, or it does not exist: invite the app there first.",
       });
       // Invited since: the same key posts.
       const again = await call("post", post());

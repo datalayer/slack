@@ -233,7 +233,7 @@ describe("a mention in a channel a session declared", () => {
     const run = serviceOf(store, channels);
     await run.service.handlePrompt(promptOf(), "B1");
     const notice =
-      "This channel is linked to a Datalayer session of Desk: mentions of @Datalayer here are part of it. Linked by Alice.";
+      "This channel is linked to a Datalayer session of Desk: mentions of <@app> here are part of it. Linked by Alice.";
     const said = () =>
       run.slack.calls.filter((call) => call.message?.text === notice);
     expect(said()).toHaveLength(1);

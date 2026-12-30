@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { createBoltApp } from "../src/bolt.js";
-import { readConfig } from "../src/config.js";
+import { createCustomAppsBolt } from "../src/custom-apps.js";
+import { MemorySlackStore } from "../src/store.js";
 import {
   OPEN_ACTION,
   THREAD_MENU_ACTION,
@@ -242,16 +242,9 @@ describe("every other Slack call waits out a 429 (S-206)", () => {
   });
 
   it("builds the Bolt app's Web client to reject rate-limited calls, not absorb them", () => {
-    const app = createBoltApp(
-      readConfig({
-        NODE_ENV: "test",
-        DATALAYER_SLACK_CLIENT_ID: "1.2",
-        DATALAYER_SLACK_CLIENT_SECRET: "client-secret",
-        DATALAYER_SLACK_REDIRECT_URI:
-          "https://slack.example/slack/oauth/callback",
-        DATALAYER_SLACK_SIGNING_SECRET: "signing-secret",
-        DATALAYER_SLACK_STATE_SECRET: "s".repeat(32),
-      }),
+    const app = createCustomAppsBolt(
+      { NODE_ENV: "test" },
+      new MemorySlackStore(),
     );
     const client = app.client as unknown as { rejectRateLimitedCalls: boolean };
     expect(client.rejectRateLimitedCalls).toBe(true);

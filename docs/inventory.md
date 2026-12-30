@@ -171,8 +171,8 @@ The adapter's side is in `src/deliveries.ts`: the route
 
 ## 7. Deployment authentication and conventions
 
-- **Slack to this service:** the signing secret (HTTP), or the app-level token
-  (Socket Mode, development only).
+- **Slack to this service:** each app's own signing secret, handed over at
+  install and kept encrypted; the service holds no app of its own.
 - **This service to ai-agents:** each workspace's host key, encrypted at rest
   (`DATALAYER_SLACK_TOKEN_ENCRYPTION_KEY`, AES-256-GCM, versioned). A host token per
   person and turn. Never a Datalayer bearer token stored for a person.
@@ -246,5 +246,5 @@ Reused only as conventions:
 | Host installations, exchange, presentation, deliveries, revocation    | ai-agents (`k8s/services`)              |
 | Session API, AG-UI stream, idempotent turns, Stop                     | agent-runtimes                          |
 | Identity, organizations, people                                       | IAM (`k8s/services`), read by ai-agents |
-| Slack ingress, store, queue, rendering, App Home, OAuth               | this repo                               |
+| Slack ingress, store, queue, rendering, App Home, the apps brought    | this repo                               |
 | `/docs/agents/channels/slack`, the Deploy → Slack card, `/hosts/link` | the landing (datalayer.ai)              |

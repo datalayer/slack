@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import { APPROVE_ACTION } from "../src/approval-card.js";
 import { registerSlackListeners } from "../src/bolt.js";
-import { readConfig } from "../src/config.js";
 import {
   HostKeyCredentials,
   HttpAgentClient,
@@ -97,16 +96,7 @@ function boltOf(
     published.push(args);
     return { ok: true };
   };
-  registerSlackListeners(
-    app,
-    readConfig({
-      NODE_ENV: "test",
-      DATALAYER_SLACK_SIGNING_SECRET: "signing-secret",
-    }),
-    service,
-    queue,
-    { consume: false, deliveries },
-  );
+  registerSlackListeners(app, service, queue, { consume: false, deliveries });
   const press = async (body: Record<string, unknown>) => {
     let acked = false;
     await app.processEvent({
@@ -585,7 +575,7 @@ describe("A question asked in the AG-UI stream, answered in Slack, end to end (S
     for (const [question, expected] of [
       [
         { kind: "text", prompt: "What budget?" },
-        "Answer in this thread by mentioning @Datalayer with your answer.",
+        "Answer in this thread by mentioning <@app> with your answer.",
       ],
       [
         { kind: "form", prompt: "Your details" },

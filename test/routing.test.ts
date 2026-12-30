@@ -83,7 +83,9 @@ describe("an agent shipped to one channel, or to any channel", () => {
     const routing = routingOf(store);
     const applicationIn = async (channelId: string) => {
       const resolution = await routing.resolve(promptOf({ channelId }));
-      return resolution.ok ? resolution.resolved.applicationId : resolution.refusal;
+      return resolution.ok
+        ? resolution.resolved.applicationId
+        : resolution.refusal;
     };
     expect(await applicationIn("C1")).toBe("dep-2");
     expect(await applicationIn("C2")).toBe("dep-3");

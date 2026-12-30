@@ -127,13 +127,20 @@ describe("choosing and switching applications (S-208)", () => {
         promptOf({ channelId: "D1" }),
       ),
     ).resolves.toBe("switched");
-    expect(await store.getThread(promptOf({ channelId: "D1" }))).toBeUndefined();
-    expect(await store.getArchivedThreads(promptOf({ channelId: "D1" }))).toEqual([before]);
+    expect(
+      await store.getThread(promptOf({ channelId: "D1" })),
+    ).toBeUndefined();
+    expect(
+      await store.getArchivedThreads(promptOf({ channelId: "D1" })),
+    ).toEqual([before]);
     expect(slack.of("chat.postMessage").at(-1)?.message?.text).toContain(
       "opens a new session with Desk",
     );
 
-    await service.handlePrompt(promptOf({ channelId: "D1", eventId: "Ev2" }), "B1");
+    await service.handlePrompt(
+      promptOf({ channelId: "D1", eventId: "Ev2" }),
+      "B1",
+    );
     const second = agents.requests.at(-1);
     expect(second).toMatchObject({
       applicationId: "dep-2",
@@ -143,7 +150,9 @@ describe("choosing and switching applications (S-208)", () => {
       applicationId: "dep-2",
       sessionId: "S-1",
     });
-    expect(await store.getNextApplication(promptOf({ channelId: "D1" }))).toBeUndefined();
+    expect(
+      await store.getNextApplication(promptOf({ channelId: "D1" })),
+    ).toBeUndefined();
   });
 
   it("starts over only for the person who opened the session, never mid-answer", async () => {

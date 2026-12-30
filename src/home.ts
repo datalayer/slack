@@ -9,6 +9,7 @@ import type {
 } from "./domain.js";
 import { StoreLinks, type AccountLinks } from "./host-installations.js";
 import { bounded, escapeSlack } from "./presentation.js";
+import { SELF } from "./slack-port.js";
 import type { SlackStore } from "./store.js";
 
 export const CONNECT_ACTION = "datalayer_connect_account";
@@ -177,7 +178,7 @@ export async function homeView(
                 },
                 text: {
                   type: "plain_text" as const,
-                  text: "@Datalayer stops answering you here until you connect again. Your Datalayer records stay in Datalayer.",
+                  text: "Your agents stop answering you here until you connect again. Your Datalayer records stay in Datalayer.",
                 },
                 confirm: { type: "plain_text" as const, text: "Unlink" },
                 deny: { type: "plain_text" as const, text: "Keep it" },
@@ -231,10 +232,10 @@ export async function homeView(
         text: {
           type: "mrkdwn",
           text: connected
-            ? "Ask a Datalayer agent in a direct message, or invite `@Datalayer` to a channel and mention it."
+            ? `Ask a Datalayer agent in a direct message, or invite ${SELF} to a channel and mention it.`
             : connectUrl
               ? "Connect your Datalayer account before asking an agent from Slack: Datalayer asks you to sign in, then to confirm. The link works once, for ten minutes; open this Home again for another."
-              : "This workspace is not connected to Datalayer yet: the agent's owner installs @Datalayer from its Deploy tab in Datalayer.",
+              : "This workspace is not connected to Datalayer yet: the agent's owner connects this app from the agent's Deploy tab in Datalayer.",
         },
       },
       { type: "divider" },

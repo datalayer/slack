@@ -2,12 +2,11 @@ import { createHmac } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 
-import { App, LogLevel, type Logger } from "@slack/bolt";
-import { afterEach, describe, expect, it } from "vitest";
+import type { App } from "@slack/bolt";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { registerSlackListeners, SLACK_EVENTS_PATH } from "../src/bolt.js";
-import { guardRequestTimestamps } from "../src/health.js";
-import { readConfig } from "../src/config.js";
+import { registerSlackListeners } from "../src/bolt.js";
+import { createCustomAppsBolt, customAppRoutes } from "../src/custom-apps.js";
 import { inboundHashOf } from "../src/ingress.js";
 import { MemoryWorkQueue } from "@datalayer/agent-runtimes/lib/portable/hosts";
 import { SlackAgentService } from "../src/service.js";
@@ -21,12 +20,15 @@ import {
 } from "./support/fakes.js";
 
 /**
- * The HTTP ingress end to end (S-201): Bolt's receiver over a real socket,
- * this service's listeners behind it. Signed with the signing secret as
- * Slack signs; forged, replayed and skewed requests are refused before any
- * listener runs; URL verification never enqueues; each event is persisted
- * once, before the acknowledgement.
+ * The HTTP ingress end to end: the service's one Bolt app over a real
+ * socket, an app's own events route in front of it and this service's
+ * listeners behind it. Signed with the app's signing secret as Slack signs;
+ * forged, replayed and skewed requests are refused before any listener
+ * runs; URL verification never enqueues; each event is persisted once,
+ * before the acknowledgement.
  */
+/** The app its owner brought, as Slack names it. */
+const APP = "A0BROUGHT";
 const SECRET = ["test", "signing", "secret", "for", "fixtures"].join("-");
 
 function sign(body: string, timestamp: number, secret = SECRET): string {
@@ -59,45 +61,53 @@ afterEach(async () => {
   server = undefined;
 });
 
-/** Bolt's logger, its warnings kept. */
-function keptBoltLogger(): Logger & { warnings: string[] } {
-  const warnings: string[] = [];
-  let level = LogLevel.INFO;
-  return {
-    debug: () => undefined,
-    error: () => undefined,
-    getLevel: () => level,
-    info: () => undefined,
-    setLevel: (next) => {
-      level = next;
-    },
-    setName: () => undefined,
-    warn: (...messages: unknown[]) => {
-      warnings.push(messages.map(String).join(" "));
-    },
-    warnings,
-  };
-}
-
 async function started() {
   const queue = new CountingQueue();
-  const logger = keptBoltLogger();
-  app = new App({
-    logger,
-    authorize: async () => ({
-      botId: "Bx",
-      botToken: "xoxb-test",
-      botUserId: "B1",
-    }),
-    processBeforeResponse: true,
-    signingSecret: SECRET,
-  });
-  guardRequestTimestamps(app, [SLACK_EVENTS_PATH]);
-  const config = readConfig({
-    NODE_ENV: "test",
-    DATALAYER_SLACK_SIGNING_SECRET: SECRET,
-  });
   const store = await installedStore({ defaultApplication: "dep-1" });
+  // The app its owner brought: its signing secret, kept under its own id.
+  const installed = await store.getInstallation({ appId: "A1", teamId: "T1" });
+  await store.putInstallation({ ...installed!, appId: APP });
+  await store.setDefaultApplication({ appId: APP, teamId: "T1" }, "dep-1");
+  await store.putCustomApp({
+    appId: APP,
+    botId: "Bx",
+    createdAt: new Date(0).toISOString(),
+    signingSecret: SECRET,
+    teamId: "T1",
+  });
+  const refused: string[] = [];
+  app = createCustomAppsBolt({ NODE_ENV: "test" }, store, (bolt) =>
+    customAppRoutes({
+      auth: {
+        authTest: async () => {
+          throw new Error("not asked");
+        },
+        botAppId: async () => {
+          throw new Error("not asked");
+        },
+      },
+      bolt: { processEvent: (event) => bolt().processEvent(event) },
+      hosts: {
+        bind: async () => {
+          throw new Error("not asked");
+        },
+        keep: async () => undefined,
+      },
+      logger: {
+        info: () => undefined,
+        warn: (message) => void refused.push(message),
+      },
+      publicUrl: "https://slack.example",
+      store,
+      webUrl: "https://datalayer.ai",
+    }),
+  );
+  const warnings: string[] = [];
+  const logger = { warnings };
+  vi.spyOn(app.logger, "warn").mockImplementation((...messages) => {
+    warnings.push(messages.map(String).join(" "));
+  });
+  vi.spyOn(app.logger, "error").mockImplementation(() => undefined);
   const service = new SlackAgentService(
     store,
     new FakeAgents(),
@@ -108,22 +118,26 @@ async function started() {
       logger: keptLogger().logger,
     },
   );
-  registerSlackListeners(app, config, service, queue);
+  registerSlackListeners(app, service, queue);
   server = await app.start(0);
   const port = (server.address() as AddressInfo).port;
-  const post = (body: string, headers: Record<string, string>) =>
-    fetch(`http://127.0.0.1:${port}/slack/events`, {
+  const post = (
+    body: string,
+    headers: Record<string, string>,
+    path = `/slack/apps/${APP}/events`,
+  ) =>
+    fetch(`http://127.0.0.1:${port}${path}`, {
       body,
       headers: { "content-type": "application/json", ...headers },
       method: "POST",
     });
-  return { logger, post, queue, store };
+  return { logger, post, queue, refused, store };
 }
 
 const mention = (eventId = "Ev1", text = "<@B1> hi") =>
   JSON.stringify({
-    api_app_id: "A1",
-    authorizations: [{ is_bot: true, user_id: "B1" }],
+    api_app_id: APP,
+    authorizations: [{ is_bot: true, team_id: "T1", user_id: "B1" }],
     event: {
       channel: "C1",
       event_ts: "1.0",
@@ -140,7 +154,7 @@ const mention = (eventId = "Ev1", text = "<@B1> hi") =>
 
 const now = () => Math.floor(Date.now() / 1000);
 
-describe("signed HTTPS ingress (S-201)", () => {
+describe("signed HTTPS ingress, at an app's own route", () => {
   it("persists a signed mention once and acknowledges it", async () => {
     const { post, queue } = await started();
     const body = mention();
@@ -276,8 +290,8 @@ describe("signed HTTPS ingress (S-201)", () => {
   it("ignores its own bot's message without enqueuing", async () => {
     const { post, queue } = await started();
     const body = JSON.stringify({
-      api_app_id: "A1",
-      authorizations: [{ is_bot: true, user_id: "B1" }],
+      api_app_id: APP,
+      authorizations: [{ is_bot: true, team_id: "T1", user_id: "B1" }],
       event: {
         bot_id: "Bx",
         channel: "D1",
@@ -299,5 +313,35 @@ describe("signed HTTPS ingress (S-201)", () => {
     });
     expect(response.status).toBe(200);
     expect(queue.persisted).toHaveLength(0);
+  });
+
+  it("serves no shared events route, and no app nobody brought", async () => {
+    const { post, queue } = await started();
+    const body = mention();
+    const stamp = now();
+    const headers = {
+      "x-slack-request-timestamp": String(stamp),
+      "x-slack-signature": sign(body, stamp),
+    };
+    expect((await post(body, headers, "/slack/events")).status).toBe(404);
+    expect(
+      (await post(body, headers, "/slack/apps/A0NOBODY/events")).status,
+    ).toBe(404);
+    expect((await post(body, headers, "/slack/install")).status).toBe(404);
+    expect(queue.persisted).toHaveLength(0);
+  });
+
+  it("acknowledges, without enqueuing, an event of an app no longer installed in that workspace", async () => {
+    const { post, queue, refused, store } = await started();
+    await store.deleteInstallation({ appId: APP, teamId: "T1" });
+    const body = mention("Ev9");
+    const stamp = now();
+    const response = await post(body, {
+      "x-slack-request-timestamp": String(stamp),
+      "x-slack-signature": sign(body, stamp),
+    });
+    expect(response.status).toBe(200);
+    expect(queue.persisted).toHaveLength(0);
+    expect(refused).toEqual(["custom_events.unacked"]);
   });
 });
