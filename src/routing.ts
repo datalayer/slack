@@ -11,6 +11,7 @@ import type {
   ThreadBinding,
   ThreadKey,
 } from "./domain.js";
+import { CONNECT_ACTION, HOME_WORDS } from "./home.js";
 import type { AccountLinks } from "./host-installations.js";
 import { escapeSlack, slackLink } from "./presentation.js";
 import type { SlackMessage, SlackPort } from "./slack-port.js";
@@ -138,11 +139,36 @@ export class TurnRouting {
       return {
         ok: false,
         refusal: "not-linked",
-        message: {
-          text: connect
-            ? `Connect your Datalayer account before asking @Datalayer: <${connect}|Connect your Datalayer account> (the link works once, for ten minutes). How it works: ${this.webUrl}/docs/agents/channels/slack#developer-install-and-connect`
-            : `Connect your Datalayer account before asking @Datalayer: ${this.webUrl}/docs/agents/channels/slack#developer-install-and-connect`,
-        },
+        message: connect
+          ? {
+              // The button, as on @Datalayer's Home; the text is what a
+              // notification and a client without blocks show.
+              blocks: [
+                {
+                  type: "section",
+                  text: {
+                    type: "mrkdwn",
+                    text: `Connect your Datalayer account before asking @Datalayer: nothing was answered. The link works once, for ten minutes; then mention @Datalayer again. <${this.webUrl}/docs/agents/channels/slack#developer-install-and-connect|How it works>`,
+                  },
+                },
+                {
+                  type: "actions",
+                  elements: [
+                    {
+                      type: "button",
+                      style: "primary",
+                      text: { type: "plain_text", text: HOME_WORDS.connect },
+                      url: connect,
+                      action_id: CONNECT_ACTION,
+                    },
+                  ],
+                },
+              ],
+              text: `Connect your Datalayer account before asking @Datalayer: <${connect}|Connect your Datalayer account> (the link works once, for ten minutes). How it works: ${this.webUrl}/docs/agents/channels/slack#developer-install-and-connect`,
+            }
+          : {
+              text: `Connect your Datalayer account before asking @Datalayer: ${this.webUrl}/docs/agents/channels/slack#developer-install-and-connect`,
+            },
       };
     }
 
@@ -193,7 +219,7 @@ export class TurnRouting {
             ok: false,
             refusal: "not-allowed",
             message: {
-              text: `That application is no longer available from Slack in this workspace. ${this.#docs("developer-administration")}`,
+              text: `That agent is no longer available from Slack in this workspace. ${this.#docs("developer-administration")}`,
             },
           };
       }
@@ -224,7 +250,7 @@ export class TurnRouting {
     const usable = usableAllowances(allowances);
     if (usable.length === 0)
       return {
-        text: `No application is available from Slack here yet. Ask a Datalayer owner to choose one from the application's Deploy tab. ${this.#docs("developer-administration")}`,
+        text: `No agent is available from Slack here yet. Ask a Datalayer owner to choose one from the agent's Deploy tab. ${this.#docs("developer-administration")}`,
       };
     const blocks: KnownBlock[] = [
       {
@@ -232,8 +258,8 @@ export class TurnRouting {
         text: {
           type: "mrkdwn",
           text: switching
-            ? "Which application should answer next in this thread? A new session opens; the earlier one stays in Datalayer."
-            : "Which application should answer in this thread?",
+            ? "Which agent should answer next in this thread? A new session opens; the earlier one stays in Datalayer."
+            : "Which agent should answer in this thread?",
         },
       },
       {
@@ -242,7 +268,7 @@ export class TurnRouting {
           {
             type: "static_select",
             action_id: SELECT_APPLICATION_ACTION,
-            placeholder: { type: "plain_text", text: "Choose an application" },
+            placeholder: { type: "plain_text", text: "Choose an agent" },
             options: usable.slice(0, 100).map((one) => ({
               text: {
                 type: "plain_text" as const,
@@ -266,7 +292,7 @@ export class TurnRouting {
     ];
     return {
       blocks,
-      text: "Choose the application that answers in this thread.",
+      text: "Choose the agent that answers in this thread.",
     };
   }
 

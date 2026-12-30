@@ -241,6 +241,13 @@ export type IncomingPrompt = ThreadKey &
     userId: string;
     /** The application chosen explicitly (the selector, *Use another application*). */
     applicationId?: string;
+    /**
+     * A mention at a channel's top level: the message is its thread's root,
+     * and the thread has no reply yet. Slack shows an ephemeral message in a
+     * thread only once the thread has replies, so what is said privately to
+     * this prompt goes in the channel (`SlackPort.postPrivate`).
+     */
+    opensThread?: boolean;
     /** A Slack Connect or shared channel: v1 fails closed. */
     isExtShared?: boolean;
     /** The speaker's own workspace, when Slack says it (`user_team`). */

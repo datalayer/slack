@@ -13,7 +13,7 @@ exports[`Block Kit snapshots and limits (S-406) > App Home, connected and not 1`
     },
     {
       "text": {
-        "text": "Ask a Datalayer application in a direct message, or invite \`@Datalayer\` to a channel and mention it.",
+        "text": "Ask a Datalayer agent in a direct message, or invite \`@Datalayer\` to a channel and mention it.",
         "type": "mrkdwn",
       },
       "type": "section",
@@ -29,7 +29,7 @@ Connected",
           "type": "mrkdwn",
         },
         {
-          "text": "*Default application*
+          "text": "*Default agent*
 Launch Review",
           "type": "mrkdwn",
         },
@@ -38,7 +38,7 @@ Launch Review",
     },
     {
       "text": {
-        "text": "*Applications you can ask from Slack*
+        "text": "*Agents you can ask from Slack*
 • Launch Review (default) — any channel
 • Desk — direct messages only",
         "type": "mrkdwn",
@@ -177,7 +177,7 @@ exports[`Block Kit snapshots and limits (S-406) > App Home, connected and not 2`
     },
     {
       "text": {
-        "text": "Connect your Datalayer account before asking an application from Slack: Datalayer asks you to sign in, then to confirm. The link works once, for ten minutes; open this Home again for another.",
+        "text": "Connect your Datalayer account before asking an agent from Slack: Datalayer asks you to sign in, then to confirm. The link works once, for ten minutes; open this Home again for another.",
         "type": "mrkdwn",
       },
       "type": "section",
@@ -193,7 +193,7 @@ Not connected",
           "type": "mrkdwn",
         },
         {
-          "text": "*Default application*
+          "text": "*Default agent*
 Launch Review",
           "type": "mrkdwn",
         },
@@ -202,7 +202,7 @@ Launch Review",
     },
     {
       "text": {
-        "text": "*Applications you can ask from Slack*
+        "text": "*Agents you can ask from Slack*
 • Launch Review (default) — any channel
 • Desk — direct messages only",
         "type": "mrkdwn",
@@ -1031,7 +1031,7 @@ exports[`Block Kit snapshots and limits (S-406) > the application selector, in a
   "blocks": [
     {
       "text": {
-        "text": "Which application should answer in this thread?",
+        "text": "Which agent should answer in this thread?",
         "type": "mrkdwn",
       },
       "type": "section",
@@ -1057,7 +1057,7 @@ exports[`Block Kit snapshots and limits (S-406) > the application selector, in a
             },
           ],
           "placeholder": {
-            "text": "Choose an application",
+            "text": "Choose an agent",
             "type": "plain_text",
           },
           "type": "static_select",
@@ -1066,7 +1066,7 @@ exports[`Block Kit snapshots and limits (S-406) > the application selector, in a
       "type": "actions",
     },
   ],
-  "text": "Choose the application that answers in this thread.",
+  "text": "Choose the agent that answers in this thread.",
 }
 `;
 
@@ -1075,7 +1075,7 @@ exports[`Block Kit snapshots and limits (S-406) > the application selector, in a
   "blocks": [
     {
       "text": {
-        "text": "Which application should answer next in this thread? A new session opens; the earlier one stays in Datalayer.",
+        "text": "Which agent should answer next in this thread? A new session opens; the earlier one stays in Datalayer.",
         "type": "mrkdwn",
       },
       "type": "section",
@@ -1101,7 +1101,7 @@ exports[`Block Kit snapshots and limits (S-406) > the application selector, in a
             },
           ],
           "placeholder": {
-            "text": "Choose an application",
+            "text": "Choose an agent",
             "type": "plain_text",
           },
           "type": "static_select",
@@ -1110,7 +1110,7 @@ exports[`Block Kit snapshots and limits (S-406) > the application selector, in a
       "type": "actions",
     },
   ],
-  "text": "Choose the application that answers in this thread.",
+  "text": "Choose the agent that answers in this thread.",
 }
 `;
 

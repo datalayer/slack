@@ -106,7 +106,7 @@ export function approvalCard(
     reviewUrl: string;
   }>,
 ): ApprovalCardMessage {
-  const app = context.appName || "Your application";
+  const app = context.appName || "Your agent";
   const headline = `${app} wants to ${ACTION_WORDS[presentation.action_class]}: ${presentation.tool_name}`;
   // The renderer that knows the tool proves every argument is shown (S-302).
   const typed = renderApproval(presentation);

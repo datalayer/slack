@@ -187,6 +187,8 @@ export function ingressOf(
         }),
         eventId: envelope.event_id,
         isExtShared: envelope.is_ext_shared_channel === true,
+        // No `thread_ts`: the mention is its thread's root, with no reply yet.
+        opensThread: str(event.thread_ts) ? undefined : true,
         text,
         userId: user,
         userTeamId: str(event.user_team),

@@ -86,7 +86,7 @@ export type OpenOutcome = "opened" | "not-yours" | "not-here" | "refused";
 /** What a press that made no link says, privately, to whoever pressed. */
 export const OPEN_WORDS = {
   notHere:
-    "This conversation is no longer in this thread. Open the application in Datalayer, where its conversations are kept.",
+    "This conversation is no longer in this thread. Open the agent in Datalayer, where its conversations are kept.",
   notYours: (owner?: string) =>
     `This is ${owner ? `<@${owner}>'s` : "another person's"} conversation: only they can open it in Datalayer. Mention @Datalayer to start your own.`,
   refused: (detail: string) => `Datalayer did not make the link: ${detail}`,

@@ -60,6 +60,75 @@ describe("BoltSlackPort", () => {
   });
 });
 
+describe("what is said to one person only", () => {
+  const installed = async () => {
+    const store = new MemorySlackStore();
+    await store.putInstallation({
+      appId: "A1",
+      botToken: "xoxb-team-one",
+      botUserId: "B1",
+      installedBy: "U1",
+      scopes: ["chat:write"],
+      status: "active",
+      teamId: "T1",
+      updatedAt: new Date(0).toISOString(),
+    });
+    const postEphemeral = vi.fn(async () => ({ ok: true }));
+    const postMessage = vi.fn(async () => ({ channel: "D9", ts: "3.0" }));
+    const client = {
+      chat: { postEphemeral, postMessage },
+    } as unknown as WebClient;
+    return {
+      postEphemeral,
+      postMessage,
+      slack: new BoltSlackPort(client, store),
+    };
+  };
+  const thread = {
+    appId: "A1",
+    channelId: "C1",
+    teamId: "T1",
+    threadTs: "1.0",
+  };
+
+  it("is ephemeral in the channel for a mention that opens its thread: Slack shows none in a thread without replies", async () => {
+    const { postEphemeral, postMessage, slack } = await installed();
+    await slack.postPrivate({ ...thread, opensThread: true }, "U1", {
+      text: "Connect your Datalayer account",
+    });
+    expect(postEphemeral).toHaveBeenCalledTimes(1);
+    expect(postEphemeral).toHaveBeenCalledWith({
+      channel: "C1",
+      text: "Connect your Datalayer account",
+      token: "xoxb-team-one",
+      user: "U1",
+    });
+    expect(postMessage).not.toHaveBeenCalled();
+  });
+
+  it("is ephemeral in the thread when the thread has replies", async () => {
+    const { postEphemeral, postMessage, slack } = await installed();
+    await slack.postPrivate(thread, "U1", { text: "This agent is busy." });
+    expect(postEphemeral).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: "C1", thread_ts: "1.0", user: "U1" }),
+    );
+    expect(postMessage).not.toHaveBeenCalled();
+  });
+
+  it("is a direct message in a direct conversation, or with no thread", async () => {
+    const { postEphemeral, postMessage, slack } = await installed();
+    await slack.postPrivate({ ...thread, channelId: "D1" }, "U1", {
+      text: "a",
+    });
+    await slack.postPrivate({ appId: "A1", teamId: "T1" }, "U1", { text: "b" });
+    expect(postEphemeral).not.toHaveBeenCalled();
+    expect(postMessage).toHaveBeenCalledTimes(2);
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: "U1" }),
+    );
+  });
+});
+
 describe("Slack's text streaming (S-206)", () => {
   it("is offered only when turned on, and streams in the thread to its person with the workspace's token", async () => {
     const store = new MemorySlackStore();

@@ -68,6 +68,9 @@ export const CHANNEL_READ_SCOPES = ["channels:read", "groups:read"] as const;
 /** One of the DM's suggested prompts (`assistant.threads.setSuggestedPrompts`, S-104). */
 export type SuggestedPrompt = Readonly<{ title: string; message: string }>;
 
+/** A thread to say something privately in, and whether its mention opens it. */
+export type PrivatePlace = ThreadKey & Readonly<{ opensThread?: boolean }>;
+
 export interface SlackPort {
   /**
    * A direct message from @Datalayer to one person (its Messages tab): where
@@ -79,11 +82,14 @@ export interface SlackPort {
     message: SlackMessage,
   ): Promise<{ channelId: string; ts: string }>;
   /**
-   * Said to one person only: an ephemeral message in a channel thread, a
-   * direct message otherwise (setup UI is private).
+   * Said to one person only: an ephemeral message in a channel — in the
+   * thread when the thread has replies, in the channel itself for a mention
+   * that opens its thread (`opensThread`: Slack shows no ephemeral message
+   * in a thread without replies) — a direct message otherwise (setup UI is
+   * private). No call but the one that says it.
    */
   postPrivate(
-    key: SlackInstallationKey | ThreadKey,
+    key: SlackInstallationKey | PrivatePlace,
     userId: string,
     message: SlackMessage,
   ): Promise<void>;

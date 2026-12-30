@@ -62,6 +62,48 @@ describe("resolving a Slack message to a person and an application (S-202)", () 
     expect(run.slack.of("chat.postMessage")).toHaveLength(0);
   });
 
+  it("says each refusal of a mention that opens its thread where the person sees it, with the connect button", async () => {
+    const store = await installedStore({ defaultApplication: "dep-1" });
+    const run = serviceOf(
+      store,
+      new FakeAgents(),
+      new FakeSlack(),
+      new FakeLinks(new Map(), "https://datalayer.ai/hosts/link?code=dlhc_x"),
+    );
+    await run.service.handlePrompt(promptOf({ opensThread: true }), "B1");
+    const said = run.slack.of("private")[0];
+    // The place carries that the mention opens its thread: the port says it in the channel.
+    expect(said?.key).toMatchObject({ channelId: "C1", opensThread: true });
+    expect(JSON.stringify(said?.message?.blocks)).toContain(
+      '"url":"https://datalayer.ai/hosts/link?code=dlhc_x"',
+    );
+    expect(JSON.stringify(said?.message?.blocks)).toContain(
+      '"action_id":"datalayer_connect_account"',
+    );
+    expect(run.lines.some((line) => line.includes('"not-linked"'))).toBe(true);
+
+    // Linked, and refused by Datalayer: its own sentence, in the same place.
+    const refusing = serviceOf(
+      await installedStore({ defaultApplication: "dep-1" }),
+      new FakeAgents(() => {
+        throw new HostRefusedError(
+          409,
+          "Its always-on record names no agent uid: its sessions cannot be addressed. Its owner pauses it, then resumes it, under Deploy.",
+          "exchange",
+        );
+      }),
+    );
+    await refusing.service.handlePrompt(promptOf({ opensThread: true }), "B1");
+    const refused = refusing.slack.of("private")[0];
+    expect(refused?.key).toMatchObject({ channelId: "C1", opensThread: true });
+    expect(refused?.message?.text).toContain(
+      "Datalayer did not let this turn start: Its always-on record names no agent uid",
+    );
+    expect(refusing.lines.some((line) => line.includes('"no-access"'))).toBe(
+      true,
+    );
+  });
+
   it("offers the private selector in a direct message when no application is set, and holds the prompt", async () => {
     const store = await installedStore({
       allow: [
@@ -86,7 +128,7 @@ describe("resolving a Slack message to a person and an application (S-202)", () 
     const run = serviceOf(store);
     await run.service.handlePrompt(promptOf({ channelId: "D1" }), "B1");
     expect(texts(run.slack, "private")[0]).toContain(
-      "No application is available from Slack here yet",
+      "No agent is available from Slack here yet",
     );
     expect(run.agents.requests).toHaveLength(0);
   });

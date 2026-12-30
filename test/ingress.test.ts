@@ -46,6 +46,33 @@ describe("Slack event normalization (S-201, S-209)", () => {
     });
   });
 
+  it("says a mention at a channel's top level opens its thread, and one in a thread does not", () => {
+    // Slack shows no ephemeral message in a thread without replies: what is
+    // said privately to a mention that opens its thread goes in the channel.
+    const mention = { channel: "C1", text: "<@B1> hi", ts: "1.0", user: "U1" };
+    const top = ingressOf(envelope({ ...mention, type: "app_mention" }));
+    expect(top.kind === "prompt" && top.prompt).toMatchObject({
+      opensThread: true,
+      threadTs: "1.0",
+    });
+    const reply = ingressOf(
+      envelope({ ...mention, thread_ts: "0.5", type: "app_mention" }),
+    );
+    expect(reply.kind === "prompt" && reply.prompt.threadTs).toBe("0.5");
+    expect(reply.kind === "prompt" && reply.prompt.opensThread).toBeUndefined();
+    const direct = ingressOf(
+      envelope({
+        ...mention,
+        channel: "D1",
+        channel_type: "im",
+        type: "message",
+      }),
+    );
+    expect(
+      direct.kind === "prompt" && direct.prompt.opensThread,
+    ).toBeUndefined();
+  });
+
   it("starts a thread at the message itself when it is not in one", () => {
     const ingress = ingressOf(
       envelope({

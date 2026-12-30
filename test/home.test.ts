@@ -114,8 +114,8 @@ describe("App Home (S-104)", () => {
     );
     const text = JSON.stringify(view);
     expect(text).toContain("Connected");
-    expect(text).toContain("*Default application*\\nLaunch Review");
-    expect(text).toContain("Applications you can ask from Slack");
+    expect(text).toContain("*Default agent*\\nLaunch Review");
+    expect(text).toContain("Agents you can ask from Slack");
     expect(text).toContain("• Launch Review (default) — any channel");
     expect(text).toContain("• Desk &lt;b&gt; — direct messages only");
     expect(text).not.toContain("Paused One");

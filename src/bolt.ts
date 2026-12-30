@@ -76,6 +76,7 @@ import {
   isThreadKey,
   slackErrorOf,
   slackMemberOf,
+  type PrivatePlace,
   type SlackChannel,
   type SlackMember,
   type SlackMessage,
@@ -155,17 +156,20 @@ export class BoltSlackPort implements SlackPort {
   }
 
   async postPrivate(
-    key: SlackInstallationKey | ThreadKey,
+    key: SlackInstallationKey | PrivatePlace,
     userId: string,
     message: SlackMessage,
   ): Promise<void> {
-    // In a channel's thread: an ephemeral message only this person sees
+    // In a channel: an ephemeral message only this person sees
     // (`chat:write`); anywhere else, their direct message with @Datalayer.
     if (isThreadKey(key) && !isDirectChannel(key.channelId)) {
       const token = await this.#token(key);
       await this.client.chat.postEphemeral({
         channel: key.channelId,
-        thread_ts: key.threadTs,
+        // "Ephemeral messages in threads are only shown if there is already
+        // an active thread" (chat.postEphemeral): for a mention that opens
+        // its thread, it is said in the channel, where the person sees it.
+        ...(key.opensThread ? {} : { thread_ts: key.threadTs }),
         token,
         user: userId,
         ...(message as { text: string }),
@@ -360,7 +364,7 @@ function boltApp(config: Config, options: BoltAppOptions): App {
               response.end(
                 page(
                   "@Datalayer is installed",
-                  `@Datalayer answers in ${escapeHtml(team)} as the application you installed it for. Each person connects their own Datalayer account from @Datalayer's Home in Slack. <a href="${escapeHtml(config.DATALAYER_WEB_URL)}/docs/agents/channels/slack">Read the guide</a>.`,
+                  `@Datalayer answers in ${escapeHtml(team)} as the agent you installed it for. Each person connects their own Datalayer account from @Datalayer's Home in Slack. <a href="${escapeHtml(config.DATALAYER_WEB_URL)}/docs/agents/channels/slack">Read the guide</a>.`,
                 ),
               );
             },
@@ -371,7 +375,7 @@ function boltApp(config: Config, options: BoltAppOptions): App {
               response.end(
                 page(
                   "@Datalayer was not installed",
-                  `The install did not finish: its code from Datalayer was used, it expired (ten minutes), or Slack did not confirm it. Install again from the application's Deploy tab in Datalayer. <a href="${escapeHtml(config.DATALAYER_WEB_URL)}/docs/agents/channels/slack">Read the guide</a>.`,
+                  `The install did not finish: its code from Datalayer was used, it expired (ten minutes), or Slack did not confirm it. Install again from the agent's Deploy tab in Datalayer. <a href="${escapeHtml(config.DATALAYER_WEB_URL)}/docs/agents/channels/slack">Read the guide</a>.`,
                 ),
               );
             },

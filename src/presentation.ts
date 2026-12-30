@@ -383,7 +383,7 @@ export class TurnPresentation extends TurnState {
                         {
                           text: {
                             type: "plain_text" as const,
-                            text: "Use another application",
+                            text: "Use another agent",
                           },
                           value: USE_ANOTHER,
                         },
