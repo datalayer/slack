@@ -52,7 +52,7 @@
 # 0.1.18: a person refused in a channel sees why (a private message in the channel when the mention opens
 #        its thread, with the Connect button); posts as the agent; "agent" in the Home and the selector.
 # 0.1.19: brought apps only (no app of the service's own, no OAuth distribution, no Socket Mode); each
-#        sentence names the app it is said by.
+#        sentence names the app it is said by (agent-runtimes 1.14.26: quotaWords and renderApproval take it).
 VERSION ?= 0.1.19
 REGISTRY ?= $(DATALAYER_DOCKER_REGISTRY)
 EXPORT := $(HOME)/.cache/slack-export-$(shell git rev-parse --short HEAD)

@@ -1,6 +1,6 @@
 import type { KnownBlock, ModalView } from "@slack/types";
 
-import { selfNamed } from "./slack-port.js";
+import { SELF } from "./slack-port.js";
 import {
   hostMayDecide,
   renderApproval,
@@ -110,7 +110,8 @@ export function approvalCard(
   const app = context.appName || "Your agent";
   const headline = `${app} wants to ${ACTION_WORDS[presentation.action_class]}: ${presentation.tool_name}`;
   // The renderer that knows the tool proves every argument is shown (S-302).
-  const typed = renderApproval(presentation);
+  // The kit's own sentences name the app as the port fills it: its bot mention.
+  const typed = renderApproval(presentation, SELF);
   const shown =
     typed.fields.length > 0 ? typed.fields : shownFields(presentation);
   const valueBlocks: KnownBlock[] = [];
@@ -124,8 +125,9 @@ export function approvalCard(
   }
   const fits = valueBlocks.length + CARD_OWN_BLOCKS <= SLACK_BLOCKS_PER_MESSAGE;
   const offersDecision = fits && hostMayDecide(presentation) && typed.complete;
+  // Escaped but for the app's own mention, which the port fills.
   const why: string[] = typed.reasons.map((one) =>
-    selfNamed(mrkdwnEscape(one)),
+    one.split(SELF).map(mrkdwnEscape).join(SELF),
   );
   if (!fits)
     why.push(
@@ -138,7 +140,7 @@ export function approvalCard(
   if (!hostMayDecide(presentation))
     why.push(
       ...(presentation.reasons.length > 0
-        ? presentation.reasons.map((one) => selfNamed(mrkdwnEscape(one)))
+        ? presentation.reasons.map(mrkdwnEscape)
         : ["It is decided in Datalayer."]),
     );
   const asked = presentation.created_at

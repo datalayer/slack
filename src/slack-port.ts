@@ -22,10 +22,6 @@ export function asSelf<T>(said: T, botUserId: string): T {
     : said;
 }
 
-/** Words of the shared host kit, which call the app "@Datalayer": named as this app. */
-export const selfNamed = (words: string): string =>
-  words.replaceAll("@Datalayer", SELF);
-
 export type SlackMessage = Readonly<{
   blocks?: readonly KnownBlock[] | readonly unknown[];
   text: string;

@@ -1,14 +1,34 @@
 import { readdirSync, readFileSync } from "node:fs";
 
+import {
+  presentationSchema,
+  quotaWords,
+  renderApproval,
+} from "@datalayer/agent-runtimes/lib/portable/hosts";
+
 import type { WebClient } from "@slack/web-api";
 import { describe, expect, it, vi } from "vitest";
 
+import { approvalCard } from "../src/approval-card.js";
 import { BoltSlackPort } from "../src/bolt.js";
 import { homeView } from "../src/home.js";
 import { TurnRouting } from "../src/routing.js";
-import { asSelf, SELF, selfNamed } from "../src/slack-port.js";
+import { asSelf, SELF } from "../src/slack-port.js";
 import { MemorySlackStore } from "../src/store.js";
+import { CONTRACTS_PATH } from "./support/contracts.js";
 import { FakeLinks, FakeSlack, promptOf } from "./support/fakes.js";
+
+/** An approval no renderer of the kit knows: the kit says so in its own sentence. */
+const unknownTool = () => ({
+  ...presentationSchema.parse(
+    (
+      JSON.parse(readFileSync(CONTRACTS_PATH, "utf8")) as {
+        presentation: { example: unknown };
+      }
+    ).presentation.example,
+  ),
+  tool_name: "a_tool_nobody_renders",
+});
 
 /**
  * Every app is one a person brought, under its own name: what the service
@@ -34,10 +54,9 @@ describe("a sentence names the app it is said by", () => {
       one.endsWith(".ts"),
     )) {
       const code = readFileSync(new URL(name, sources), "utf8")
-        // Comments say what they like; `selfNamed` names the word it replaces.
+        // Comments say what they like.
         .replace(/\/\*[\s\S]*?\*\//g, "")
-        .replace(/^\s*\/\/.*$/gm, "")
-        .replace(/replaceAll\("@Datalayer", SELF\)/, "");
+        .replace(/^\s*\/\/.*$/gm, "");
       for (const [index, line] of code.split("\n").entries())
         if (line.includes("@Datalayer")) said.push(`${name}:${index + 1}`);
     }
@@ -116,10 +135,30 @@ describe("a sentence names the app it is said by", () => {
     expect(home).not.toContain(SELF);
   });
 
-  it("names the app in the shared host kit's words, and leaves an agent's own words", () => {
-    expect(
-      selfNamed("@Datalayer has answered 60 questions this hour for you."),
-    ).toBe(`${SELF} has answered 60 questions this hour for you.`);
+  it("has the shared host kit name the app in its own sentences, and leaves an agent's own words", () => {
+    const quota = quotaWords(
+      { limit: 60, ok: false, resetsAt: new Date(0), scope: "user" },
+      "this workspace",
+      SELF,
+    );
+    expect(quota.startsWith(`${SELF} has answered 60 questions`)).toBe(true);
+    const unknown = renderApproval(unknownTool(), SELF);
+    expect(unknown.reasons.join(" ")).toContain(SELF);
+    expect(unknown.reasons.join(" ")).not.toContain("@Datalayer");
+    const card = JSON.stringify(
+      asSelf(
+        approvalCard(unknownTool(), {
+          appName: "Desk",
+          deploymentUid: "dep-1",
+          reviewUrl: "https://datalayer.ai/hosts/open?code=dlho_x",
+        }),
+        "U0EXERCISE",
+      ),
+    );
+    expect(card).toContain("<@U0EXERCISE> has no way yet to show");
+    expect(card).not.toContain("@Datalayer");
+    expect(card).not.toContain(SELF);
+    expect(card).not.toContain("&lt;@");
     const answer = { text: "Our handle is @Datalayer." };
     expect(asSelf(answer, "U0EXERCISE")).toBe(answer);
   });

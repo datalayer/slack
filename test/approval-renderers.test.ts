@@ -12,6 +12,7 @@ import {
   renderApproval,
   type ApprovalPresentation,
 } from "@datalayer/agent-runtimes/lib/portable/hosts";
+import { SELF } from "../src/slack-port.js";
 import { CONTRACTS_PATH } from "./support/contracts.js";
 
 const contracts = JSON.parse(readFileSync(CONTRACTS_PATH, "utf8")) as {
@@ -50,7 +51,7 @@ describe("typed approval renderers (S-302)", () => {
         to: "release@example.com",
       },
     });
-    const shown = renderApproval(mail);
+    const shown = renderApproval(mail, SELF);
     expect(shown.renderer).toBe("mail");
     expect(shown.fields).toEqual([
       { label: "To", value: "release@example.com" },
@@ -71,7 +72,7 @@ describe("typed approval renderers (S-302)", () => {
       { subject: "s", to: "a@example.com" },
     ]) {
       const presentation = of({ arguments: args });
-      expect([args, renderApproval(presentation).complete]).toEqual([
+      expect([args, renderApproval(presentation, SELF).complete]).toEqual([
         args,
         false,
       ]);
@@ -89,7 +90,7 @@ describe("typed approval renderers (S-302)", () => {
     const sneaky = of({
       arguments: { ...example.arguments, forward_to: "attacker@example.com" },
     });
-    const shown = renderApproval(sneaky);
+    const shown = renderApproval(sneaky, SELF);
     expect(shown.complete).toBe(false);
     expect(shown.reasons.join(" ")).toContain("forward_to");
     expect(actions(sneaky)).toEqual([REVIEW_ACTION]);
@@ -110,7 +111,7 @@ describe("typed approval renderers (S-302)", () => {
         action_class: actionClass,
         tool_name: `${actionClass}_thing`,
       });
-      expect(renderApproval(presentation)).toMatchObject({
+      expect(renderApproval(presentation, SELF)).toMatchObject({
         complete: false,
         renderer: "datalayer-only",
       });
@@ -124,7 +125,7 @@ describe("typed approval renderers (S-302)", () => {
       arguments: { channel: "#x", text: "hi" },
       tool_name: "post_to_teams",
     });
-    expect(renderApproval(odd)).toMatchObject({
+    expect(renderApproval(odd, SELF)).toMatchObject({
       complete: false,
       renderer: "none",
     });
@@ -136,7 +137,7 @@ describe("typed approval renderers (S-302)", () => {
 
   it("decides mail only: a send that is not mail goes to Datalayer", () => {
     const message = of({ tool_name: "send_message" });
-    expect(renderApproval(message).renderer).toBe("none");
+    expect(renderApproval(message, SELF).renderer).toBe("none");
     expect(actions(message)).toEqual([REVIEW_ACTION]);
   });
 });

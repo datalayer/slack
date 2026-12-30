@@ -34,7 +34,6 @@ import {
 import {
   isDirectChannel,
   SELF,
-  selfNamed,
   type SlackMessage,
   type SlackPort,
 } from "./slack-port.js";
@@ -357,16 +356,15 @@ export class SlackAgentService {
         await this.store.endTurn(prompt, prompt.eventId);
         await this.#refused(prompt, "quota");
         await this.privately(prompt, prompt.userId, {
-          text: selfNamed(
-            quotaWords(
-              {
-                limit: taken.entry.limit,
-                ok: false,
-                resetsAt: resetOf(now),
-                scope: taken.entry.scope,
-              },
-              "this workspace",
-            ),
+          text: quotaWords(
+            {
+              limit: taken.entry.limit,
+              ok: false,
+              resetsAt: resetOf(now),
+              scope: taken.entry.scope,
+            },
+            "this workspace",
+            SELF,
           ),
         });
         return undefined;

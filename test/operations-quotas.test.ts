@@ -16,6 +16,7 @@ import { SolrWorkQueue } from "../src/solr/queue.js";
 import { documentOf, SolrRecords } from "../src/solr/records.js";
 import { SolrSlackStore } from "../src/solr-store.js";
 import { SlackAgentService } from "../src/service.js";
+import { SELF } from "../src/slack-port.js";
 import { MemorySlackStore, type SlackStore } from "../src/store.js";
 import {
   FakeAgents,
@@ -88,9 +89,10 @@ describe("quotas before costly work (S-404)", () => {
           scope: "user",
         },
         "this workspace",
+        SELF,
       ),
     ).toBe(
-      "@Datalayer has answered 60 questions this hour for you, its limit. Ask again after 09:00 UTC.",
+      "<@app> has answered 60 questions this hour for you, its limit. Ask again after 09:00 UTC.",
     );
   });
 
