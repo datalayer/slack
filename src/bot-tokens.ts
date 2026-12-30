@@ -54,7 +54,27 @@ export class BotTokens {
   }
 
   async token(key: SlackInstallationKey): Promise<string> {
-    const installation = await this.#active(key);
+    return this.#tokenFor(key, await this.#active(key));
+  }
+
+  /** The token of an installation already read: no second read unless it is due. */
+  async tokenOf(installation: SlackInstallation): Promise<string> {
+    if (installation.status !== "active")
+      throw new Error("No active Slack installation was found.");
+    return this.#tokenFor(
+      {
+        appId: installation.appId,
+        enterpriseId: installation.enterpriseId,
+        teamId: installation.teamId,
+      },
+      installation,
+    );
+  }
+
+  async #tokenFor(
+    key: SlackInstallationKey,
+    installation: SlackInstallation,
+  ): Promise<string> {
     if (!this.#due(installation)) return installation.botToken;
     // One refresh per workspace in this process at a time: concurrent posts
     // wait for the same exchange.

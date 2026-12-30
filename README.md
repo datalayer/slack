@@ -72,7 +72,7 @@ An agent's owner ships any of their agents to a workspace from Datalayer (Settin
 - **One channel**: a channel rule binds the channel's id to the agent. In that channel it alone answers, the any-channel agent included.
 - Neither: the agent answers in direct messages only, where a person picks among the workspace's agents (the default first).
 
-A channel can also be turned off (`deny`): nobody answers there. In a channel, the thread's own application, a choice or a next session's application other than the one shipped there is refused privately, and a channel no agent was shipped to says its own channel id, so its owner can ship one there; *Use another application* is offered in direct messages only. The worker keeps Datalayer's rules per workspace (`GET …/hosts/self`, read again before each prompt) as three records read by key (`channel_bindings`, `app_anywhere`, `app_default`): no lookup scans. ai-agents checks the same rule at every host credential exchange (`place_allows`): nothing in this service authorizes alone. A session's channel (below) is its owner's own binding of a channel and holds without a channel rule.
+A channel can also be turned off (`deny`): nobody answers there. In a channel, the thread's own application, a choice or a next session's application other than the one shipped there is refused privately, and a channel no agent was shipped to says its own channel id, so its owner can ship one there; _Use another application_ is offered in direct messages only. The worker keeps Datalayer's rules per workspace (`GET …/hosts/self`, read again before each prompt) as three records read by key (`channel_bindings`, `app_anywhere`, `app_default`): no lookup scans. ai-agents checks the same rule at every host credential exchange (`place_allows`): nothing in this service authorizes alone. A session's channel (below) is its owner's own binding of a channel and holds without a channel rule.
 
 ### A session's channel
 
@@ -89,8 +89,8 @@ channel id, the Slack user's id and display name) whether a session declared the
   into the thread. The Slack author needs no Datalayer account, and the thread is bound to no
   agent: the channel is asked again at each mention, so a link removed at Datalayer stops at the
   next one. For the first mention served through a new link, Datalayer's answer says so
-  (`link.first`), and the worker posts once in the thread: *This channel is linked to a Datalayer
-  session of <agent>: mentions of @Datalayer here are part of it. Linked by <name>.*
+  (`link.first`), and the worker posts once in the thread: _This channel is linked to a Datalayer
+  session of <agent>: mentions of @Datalayer here are part of it. Linked by <name>._
 - **404**: no session declared the channel; the mention follows the usual flow below.
 - **another refusal** (a paused session, an agent that is not running): said to the person
   privately; no other agent answers in the session's place.
@@ -101,6 +101,55 @@ service sends the channel's id, never a name: it has no scope to read one, so a 
 as `<name> in Slack channel <channel id>`. Nothing
 of the link is stored by this service, and no scope or event beyond the manifest's is used: only
 mentions enter the session.
+
+### An agent posts on its own
+
+An agent can post in a channel without having been asked there. The agent's tool asks Datalayer;
+ai-agents decides (the agent's rules, its owner's approval, its own rate limits), then asks this
+service, which holds the workspace's bot token. No Slack secret reaches the agent. Two routes sit
+beside the delivery route, on the ingress, signed as a delivery is (`src/posts.ts`):
+
+- `POST /datalayer/deliveries/:hostUid/post`: post once. The body names the post, its idempotency
+  key, the agent's name, the channel and the words (at most 2000 characters, 16 KB in all).
+- `POST /datalayer/deliveries/:hostUid/place`: a channel's name and whether @Datalayer is in it,
+  for the approval's preview. Nothing is posted.
+
+Both are verified first: `X-Datalayer-Timestamp` within five minutes, `X-Datalayer-Delivery-Key`
+required and equal to the key kept with the installation's secret (a secret kept without a key is
+refused: no shared-secret window here), and `X-Datalayer-Signature` compared in constant time.
+The request is answered at once, with Slack's message id or the refusal. Nothing is queued, held
+or tried again later.
+
+The post is a new top-level message, never in a thread: the agent's words as it wrote them
+(Slack's markup, nothing escaped, no link added), then a context line, `<agent> · an agent on
+Datalayer`. It goes through the service's rate limiter, spaced one second per channel with the
+answers posted there; one `Retry-After` of five seconds at most is waited, a longer one is answered
+`rate_limited` with the seconds to wait. A key posts once: its claim is taken before the call to
+Slack, a second request with the same key is answered `duplicate` and posts nothing, and a failure
+at Slack releases the claim so the same key can be sent again. The words are never logged.
+
+| Refusal                | Status | When                                                                                                                                             |
+| ---------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `unknown_installation` | 404    | No active workspace is bound under that address.                                                                                                 |
+| `not_verified`         | 401    | A bad signature, an old timestamp, a missing or another key.                                                                                     |
+| `invalid`              | 422    | A body this service does not read: an unknown field, a bad key, no words, a body over 16 KB.                                                     |
+| `too_long`             | 422    | More than 2000 characters.                                                                                                                       |
+| `mass_mentions`        | 422    | `<!channel>`, `<!here>`, `<!everyone>`, a user group, the bare words `@channel`, `@here`, `@everyone`, or more than five people, unless allowed. |
+| `direct_refused`       | 403    | A direct message: an agent posts in channels only.                                                                                               |
+| `not_in_place`         | 409    | @Datalayer is not in the channel, or Slack knows no such channel (`not_in_channel`, `channel_not_found`, `is_archived`).                         |
+| `rate_limited`         | 429    | Slack limits posts to that channel; `Retry-After` and `retry_after` say how long.                                                                |
+| `provider`             | 502    | Slack failed otherwise. Nothing was posted.                                                                                                      |
+
+A channel's name is read with `conversations.info`, which needs `channels:read` (or `groups:read`
+for a private channel). The manifests do not request them, so today a place's name is answered
+empty and `member` is answered `true` without a call to Slack: whether @Datalayer is in the channel
+is what the post itself answers (`not_in_place`). A workspace whose installation holds one of the
+two scopes gets the name (kept in memory five minutes for posts) and the membership (read at each
+`/place`).
+
+The post never starts a turn: Slack sends the app's own message back with its `bot_id`, and
+`src/ingress.ts` ignores any event of a bot, and any event whose author is @Datalayer's own bot
+user, before anything else is read (`test/posts.test.ts`).
 
 ## Why each scope exists
 
@@ -636,6 +685,7 @@ npm run manifest:render
 - The linked Datalayer principal is carried by an audience-bound host token.
 - The baseline app receives only direct mentions and direct messages; it does not request channel-history scopes.
 - Slack event ids are claimed before a turn, so a retry cannot start a second turn; an OAuth state and a delivery are each claimed once too.
+- An agent's own post is asked by Datalayer only, signed with the installation's own secret under the key kept with it; a mass mention is refused unless Datalayer allowed it, and the words are never logged.
 - Each workspace's host key is answered once at install and kept encrypted beside its bot token, never logged; deliveries are verified with that installation's own secret.
 - An approval is decided only by the person who pressed, exchanged for their own host token: Datalayer decides only its owner's, and only the digest the card showed.
 - The authoritative conversation, approval and audit record remains in Datalayer.

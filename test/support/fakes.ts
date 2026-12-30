@@ -1,5 +1,6 @@
 import type {
   IncomingPrompt,
+  SlackInstallation,
   SlackInstallationKey,
   ThreadKey,
   TurnRequest,
@@ -13,6 +14,7 @@ import {
   type TurnStream,
 } from "@datalayer/agent-runtimes/lib/portable/hosts";
 import type {
+  SlackChannel,
   SlackMember,
   SlackMessage,
   SlackPort,
@@ -39,6 +41,7 @@ export type SlackCall = Readonly<{
   method: string;
   key: SlackInstallationKey | ThreadKey;
   userId?: string;
+  channelId?: string;
   ts?: string;
   message?: SlackMessage;
   markdown?: string;
@@ -52,6 +55,8 @@ export class FakeSlack implements SlackPort {
   readonly failures = new Map<string, unknown[]>();
   /** Who a member is (`users.info`); anyone not named is a full member of the workspace. */
   readonly members = new Map<string, SlackMember>();
+  /** The channels `conversations.info` knows; any other is not found. */
+  readonly channels = new Map<string, SlackChannel>();
   /** The members looked up, in order. */
   readonly lookedUp: string[] = [];
   #ts = 1;
@@ -128,6 +133,36 @@ export class FakeSlack implements SlackPort {
     const ts = this.#next();
     this.calls.push({ key, message, method: "chat.postMessage", ts });
     return ts;
+  }
+
+  async postChannel(
+    installation: SlackInstallation,
+    channelId: string,
+    message: SlackMessage,
+  ): Promise<string> {
+    this.#maybeFail("chat.postMessage");
+    const ts = this.#next();
+    this.calls.push({
+      channelId,
+      key: installation,
+      message,
+      method: "channel",
+      ts,
+    });
+    return ts;
+  }
+
+  async channelOf(
+    installation: SlackInstallation,
+    channelId: string,
+  ): Promise<SlackChannel | undefined> {
+    this.#maybeFail("conversations.info");
+    this.calls.push({
+      channelId,
+      key: installation,
+      method: "conversations.info",
+    });
+    return this.channels.get(channelId);
   }
 
   async updateMessage(key: ThreadKey, ts: string, message: SlackMessage) {

@@ -1,6 +1,10 @@
 import type { KnownBlock } from "@slack/types";
 
-import type { SlackInstallationKey, ThreadKey } from "./domain.js";
+import type {
+  SlackInstallation,
+  SlackInstallationKey,
+  ThreadKey,
+} from "./domain.js";
 
 export type SlackMessage = Readonly<{
   blocks?: readonly KnownBlock[] | readonly unknown[];
@@ -51,6 +55,16 @@ export type SlackUserInfo = Readonly<{
   enterprise_user?: Readonly<{ enterprise_id?: string }>;
 }>;
 
+/**
+ * A channel as `conversations.info` says it (`channels:read` for a public
+ * channel, `groups:read` for a private one): its name, and whether
+ * @Datalayer is a member of it.
+ */
+export type SlackChannel = Readonly<{ member: boolean; name: string }>;
+
+/** The scopes either of which lets `conversations.info` read a channel. */
+export const CHANNEL_READ_SCOPES = ["channels:read", "groups:read"] as const;
+
 /** One of the DM's suggested prompts (`assistant.threads.setSuggestedPrompts`, S-104). */
 export type SuggestedPrompt = Readonly<{ title: string; message: string }>;
 
@@ -74,6 +88,24 @@ export interface SlackPort {
     message: SlackMessage,
   ): Promise<void>;
   postThread(key: ThreadKey, message: SlackMessage): Promise<string>;
+  /**
+   * A new top-level message in a channel, never in a thread: what an agent
+   * posts on its own (`posts.ts`). Takes the installation already read, so
+   * the post reads it once.
+   */
+  postChannel(
+    installation: SlackInstallation,
+    channelId: string,
+    message: SlackMessage,
+  ): Promise<string>;
+  /**
+   * A channel's name and whether @Datalayer is in it (`conversations.info`),
+   * or `undefined` when Slack says there is no such channel for this app.
+   */
+  channelOf(
+    installation: SlackInstallation,
+    channelId: string,
+  ): Promise<SlackChannel | undefined>;
   updateMessage(
     key: ThreadKey,
     messageTs: string,
@@ -99,6 +131,13 @@ export function isThreadKey(
   key: SlackInstallationKey | ThreadKey,
 ): key is ThreadKey {
   return "channelId" in key && "threadTs" in key;
+}
+
+/** Slack's own error code of a failed Web API call (`not_in_channel`…), or nothing. */
+export function slackErrorOf(error: unknown): string | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  const data = (error as { data?: { error?: unknown } }).data;
+  return typeof data?.error === "string" ? data.error : undefined;
 }
 
 /** A direct message's channel id starts with D. */

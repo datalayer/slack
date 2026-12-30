@@ -19,6 +19,7 @@ import { BotTokens } from "./bot-tokens.js";
 import type { Config } from "./config.js";
 import {
   INBOUND_TTL_MS,
+  type SlackInstallation,
   type SlackInstallationKey,
   type StarterSource,
   type ThreadKey,
@@ -73,7 +74,9 @@ import {
 import {
   isDirectChannel,
   isThreadKey,
+  slackErrorOf,
   slackMemberOf,
+  type SlackChannel,
   type SlackMember,
   type SlackMessage,
   type SlackPort,
@@ -183,6 +186,42 @@ export class BoltSlackPort implements SlackPort {
     if (!response.ts)
       throw new Error("Slack did not return a message timestamp.");
     return response.ts;
+  }
+
+  async postChannel(
+    installation: SlackInstallation,
+    channelId: string,
+    message: SlackMessage,
+  ): Promise<string> {
+    const token = await this.tokens.tokenOf(installation);
+    // No `thread_ts`: a new top-level message.
+    const response = await this.client.chat.postMessage({
+      channel: channelId,
+      token,
+      ...message,
+    });
+    if (!response.ts)
+      throw new Error("Slack did not return a message timestamp.");
+    return response.ts;
+  }
+
+  async channelOf(
+    installation: SlackInstallation,
+    channelId: string,
+  ): Promise<SlackChannel | undefined> {
+    const token = await this.tokens.tokenOf(installation);
+    try {
+      const response = await this.client.conversations.info({
+        channel: channelId,
+        token,
+      });
+      const channel = response.channel;
+      if (!channel) return undefined;
+      return { member: channel.is_member === true, name: channel.name ?? "" };
+    } catch (error) {
+      if (slackErrorOf(error) === "channel_not_found") return undefined;
+      throw error;
+    }
   }
 
   async updateMessage(

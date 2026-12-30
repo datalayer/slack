@@ -136,6 +136,12 @@ class FakeSlack implements SlackPort {
     return { deactivated: false, external: false, guest: false };
   }
   async suggestPrompts() {}
+  async postChannel(): Promise<string> {
+    throw new Error("Not posted in these tests.");
+  }
+  async channelOf() {
+    return undefined;
+  }
 }
 
 type Call = {

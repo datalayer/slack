@@ -41,6 +41,7 @@ import {
   type SlackInstallationKey,
   type ThreadKey,
 } from "./domain.js";
+import { ChannelPosts, postRoutes } from "./posts.js";
 import { createRuntimeResources } from "./resources.js";
 import { SlackAgentService } from "./service.js";
 import { SessionChannels } from "./session-channels.js";
@@ -94,6 +95,13 @@ async function main(): Promise<void> {
   // The Bolt app custom apps' requests are handed to (custom-apps.ts): the
   // same listeners as Datalayer's app's, authorized per app from the store.
   const customApps = createCustomAppsBolt(config, store);
+  // An agent's own posts: asked by Datalayer beside the delivery route,
+  // posted through the service's port and limiter (made below, with the app).
+  const started: { posts?: ChannelPosts } = {};
+  const posts = (): ChannelPosts => {
+    if (!started.posts) throw new Error("The service is still starting.");
+    return started.posts;
+  };
   const publicUrl =
     config.DATALAYER_SLACK_PUBLIC_URL ??
     (config.DATALAYER_SLACK_REDIRECT_URI
@@ -123,6 +131,7 @@ async function main(): Promise<void> {
         method: ["POST"],
         path: DELIVERY_ROUTE,
       },
+      ...postRoutes(posts),
     ],
     installationStore: resources.installationStore,
     stateStore:
@@ -185,6 +194,9 @@ async function main(): Promise<void> {
       },
     },
   );
+  started.posts = new ChannelPosts(store, service.slack, {
+    logger: new Logger(undefined, undefined, LOG_SALT),
+  });
   const deliveries = new DeliveryHandler(
     store,
     client,

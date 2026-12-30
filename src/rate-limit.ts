@@ -36,10 +36,24 @@ export function retryAfterOf(error: unknown): number | undefined {
 }
 
 export class RateLimitedError extends Error {
-  constructor(readonly method: string) {
+  constructor(
+    readonly method: string,
+    /** The seconds Slack last said to wait, or the wait that was not made. */
+    readonly retryAfter = 1,
+  ) {
     super(`Slack kept refusing ${method} for its rate limit.`);
   }
 }
+
+/**
+ * How long a call that answers a waiting request may wait: at most `retries`
+ * 429s waited out, and never a wait longer than `seconds` (it is refused at
+ * once, with the wait to make, rather than held).
+ */
+export type Patience = Readonly<{ retries: number; seconds: number }>;
+
+/** A post an agent makes on its own: its caller waits for the answer. */
+export const POST_PATIENCE: Patience = { retries: 1, seconds: 5 };
 
 export class SlackRateLimiter {
   readonly #next = new Map<string, number>();
@@ -56,8 +70,9 @@ export class SlackRateLimiter {
     method: string,
     channelId: string,
     call: () => Promise<T>,
+    patience?: Patience,
   ): Promise<T> {
-    return this.#call(method, channelId, call, true);
+    return this.#call(method, channelId, call, true, patience);
   }
 
   /**
@@ -79,10 +94,14 @@ export class SlackRateLimiter {
     channelId: string,
     call: () => Promise<T>,
     spaced: boolean,
+    patience?: Patience,
   ): Promise<T> {
     const key = `${method}:${channelId}`;
+    const retries = patience?.retries ?? this.maxRetries;
     for (let attempt = 0; ; attempt += 1) {
       const wait = (this.#next.get(key) ?? 0) - this.clock.now();
+      if (patience && wait > patience.seconds * 1_000)
+        throw new RateLimitedError(method, Math.ceil(wait / 1_000));
       if (wait > 0) {
         this.waits.push(wait);
         await this.clock.sleep(wait);
@@ -97,7 +116,7 @@ export class SlackRateLimiter {
       } catch (error) {
         const seconds = retryAfterOf(error);
         if (seconds === undefined) throw error;
-        if (attempt >= this.maxRetries) throw new RateLimitedError(method);
+        if (attempt >= retries) throw new RateLimitedError(method, seconds);
         this.#next.set(key, this.clock.now() + seconds * 1_000);
       }
     }
@@ -132,6 +151,18 @@ export function retryingSlackPort(
     postThread: (key, message) =>
       limiter.retry("chat.postMessage", key.channelId, () =>
         port.postThread(key, message),
+      ),
+    // Paced like a turn's answer in that channel, and never held long.
+    postChannel: (installation, channelId, message) =>
+      limiter.run(
+        "chat.postMessage",
+        channelId,
+        () => port.postChannel(installation, channelId, message),
+        POST_PATIENCE,
+      ),
+    channelOf: (installation, channelId) =>
+      limiter.retry("conversations.info", channelId, () =>
+        port.channelOf(installation, channelId),
       ),
     updateMessage: (key, ts, message) =>
       limiter.retry("chat.update", key.channelId, () =>
